@@ -13,50 +13,35 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 
 ---
 
-## Nerede kaldık (son oturum: 2026-11-26)
+## Nerede kaldık (son oturum: 2026-11-28)
 
-**Durum:** Aşama 0–6 tamam. Aşama 7'de 7a–7c tamam, sırada 7d (Langfuse) ve 7e (CI'da hızlı eval) var. Her şey commit edilip push edildi.
+**Durum: Temel sürüm tamam.** Aşama 0–8 bitti, Aşama 9 büyük ölçüde bitti. Açık kalan tek madde ertelenen vLLM benchmark'ı. Son commit: `5605b67` (+ PLAN.md'deki Çince-kelime notu; commit/push edilmediyse önce o).
 
-**Aşama 7'de yapılanlar:**
-- **7a, derlem:** 5 → 18 makale, 1734 chunk. Yazar adlarının başlık sanılması ve uzun tablo altyazılarının her parçada tekrarlanması düzeltildi (D34).
-- **7b, eval seti:** 49 soru.
-  - İfade biçimi etiketleri: `term` / `paraphrase` / `inference`.
-  - Doğrulama: 20'si elle, 29'u kanıtla (`eval.check_evidence`, D35).
-- **Chunk düzeyinde ölçüt (evidence recall, D37) ve kol derinliği 20 (D38):** Hızlı eval artık LLM'in gördüğü bağlamı ölçüyor.
-- **7c, tam eval (D39, D40):** RAGAS + yerel hakem `gemma3:12b`, ayrı `eval` bağımlılık grubu.
+**Son oturumda (2026-11-28) yapılanlar:**
+- **README Quickstart testi:** GitHub'dan temiz kopya, 11 adım sırayla çalıştırıldı.
+  - İndirilen PDF'ler ve `chunks.jsonl` çalışma kopyasıyla byte byte aynı.
+  - Hızlı eval aynı sayıları verdi (R@5 0,780, evidence recall@5 0,707).
+  - Sınır: uv ve Hugging Face önbellekleri hazırdı. API, arayüz ve Docker bölümleri bu testte ayrıca denenmedi.
+- **OCR kapsamdan çıkarıldı (D49).** Docling'in varsayılan ayarında OCR açık, ama hiç ölçülmedi; "taranmış belge destekleniyor" denmez.
+- **vLLM/Colab ertelendi**, notebook kaldırıldı. Kök neden aşağıda, Aşama 9 notunda.
+- **CV metni hazırlandı** (sohbette; İngilizce ve Türkçe). Kurallar:
+  - "Agentic" yazılmaz (G1 yapılmadı).
+  - vLLM ölçülmüş sonuç gibi yazılmaz.
+  - Her sayı README tablosundan alınır.
 
-**Güncel ölçümler** (`dense_tr_bm25_en`, derinlik 20, e5-small, qwen3:4b-instruct, 18 makale, Apple M4):
+**Ölçülmüş ana sonuçlar** (hybrid_en, 18 makale, 1734 chunk, 49 soru, qwen3:4b-instruct, hakem gemma3:12b, Apple M4):
 
 | Ölçüt | Değer |
 |---|---|
-| Hızlı eval: sayfa R@5 / MRR | 0,768 / 0,509 |
-| Hızlı eval: evidence recall@5 | 0,587 |
-| Cevap eval: doğru ret | 8/8 |
-| Elle doğru cevap | 24/41 |
-| Tam eval: faithfulness | 0,910 |
-| Tam eval: answer relevancy | 0,877 |
-| Tam eval: answer accuracy | ortalama 0,433; ≥ 0,5 olan 26/41 (elle etiketlerle %90 uyum) |
+| Sayfa R@5 / MRR | 0,780 / 0,539 (dense TR: 0,561) |
+| Evidence recall@5 | 0,707 (dense TR: 0,407) |
+| Doğru cevap (answer accuracy ≥ 0,5) | 29/41; 14B ile 33/41 (D48) |
+| Doğru ret | 8/8 |
+| Küçük harfli sorular, truecasing ile | 0,493 → 0,707 evidence recall (D47) |
 
-**7d Langfuse tamam (D41):** Yerelde Docker ile (v4.88.0, `infra/docker-compose.obs.yml`).
-- `app/tracing.py`: Anahtar yoksa iz yok.
-- İzlerde adım adlarıyla süreler görünüyor. İlk soğuk koşu: çeviri 3,68 sn / toplam 8,70 sn.
-- Bellek ~3,1 GB. Tam eval sırasında kapatılmalı.
-
-**7e tamam: CI'da hızlı eval (D42).**
-- Chunk dosyası GitHub Release'te, Qdrant bellekte.
-- CI'da sonuçlar Mac ile birebir aynı (R@5 0,768, evidence recall@5 0,587).
-- Kalite kapısı: R@5 ≥ 0,74, evidence ≥ 0,55. İş ~4 dk sürüyor (vektöre çevirme 217 sn).
-- **Aşama 7 tamam.**
-
-**Aşama 8 (devam ediyor):**
-- [x] 8a FastAPI: `/ask`, `/health` (D43).
-- [x] 8b Streamlit arayüzü, PDF'i ilgili sayfada açan kaynak bağlantıları (D44).
-- [x] 8c Docker: API ve arayüz imajları; compose profilleri `dev` / `gpu` / `obs`; CI'da amd64 derlemesi. Langfuse kapalıyken oluşan yavaşlık düzeltildi (D45).
-- [x] Varsayılan retriever `hybrid_en` oldu (D46). README tablosu için yapılan ölçümde D32'nin kararı tersine döndü: evidence recall@5 0,587 → 0,707, answer accuracy ≥ 0,5 26/41 → 29/41.
-- [x] 8d README: Mermaid mimari diyagramı, sonuç tabloları (her sayı kayıtlı sonuç dosyalarıyla karşılaştırıldı), bulgular, ekran görüntüsü (`docs/images/ui.png`).
-  - Ekran görüntüsü varsayılan `hybrid_en` ile yeniden alınmalı (ilk görüntü eski varsayılanla alındı).
-  - **Test edilmedi:** "Temiz bir makinede README adımlarıyla çalışıyor" kriteri. Her şey yalnızca bu Mac'te denendi. CI imajları amd64'te derliyor ve testleri çalıştırıyor, ama uçtan uca kurulumu denemiyor.
-- **Aşama 8 tamam** (yoklama yapıldı). Truecasing eklendi (D47).
+**Önceki aşamaların özeti:** Ayrıntılar aşağıdaki aşama bölümlerinde ve DECISIONS'ta.
+- Aşama 7: 18 makale, 49 soru, RAGAS, Langfuse, CI'da hızlı eval (D34–D42).
+- Aşama 8: FastAPI, Streamlit, Docker, README; varsayılan `hybrid_en` (D43–D46); truecasing (D47).
 
 **Aşama 9 (büyük ölçüde tamam, D48):**
 - [x] Küçük (qwen3:4b) ve büyük (qwen2.5:14b) model, aynı bağlamla.
@@ -67,8 +52,11 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 - [ ] Ticari API: kullanıcı kararıyla ölçülmedi (ücretsiz kalınıyor).
 - [ ] vLLM benchmark (Colab, T4): **ertelendi** (kullanıcı kararı; Colab'da T4'e bağlanılamadı, notebook kaldırıldı). Bulunan kök neden, tekrar denenirse diye: vLLM 0.31–0.34 CUDA'da warm-up'ta koşulsuz `cutlass` import ediyor. Modül kurulu (`nvidia-cutlass-dsl`), ama yolu bir `.pth` dosyasıyla yalnızca Python açılırken ekleniyor. Notebook çekirdeği kurulumdan önce açık olduğu için görmüyor. Çözüm: kurulumdan sonra oturumu yeniden başlatmak ya da `nvidia_cutlass_dsl/dsl_packages`'ı `sys.path`'e eklemek. T4'te FA2 yok, `attention_backend="TRITON_ATTN"` gerekiyor.
 - [ ] Prefill (prompt işleme) süresinin önbelleksiz ölçümü.
-- [ ] **Bilinen sorun (README testinde görüldü):** qwen3:4b-instruct Türkçe cevaba bazen Çince kelime karıştırıyor (Ragas sorusunda "检索" = retrieval). 14B'nin q02 çöküşüne benzer. Önce ölçülmeli: cevaplarda CJK karakteri sayan bir sayaç; sonra gerekiyorsa prompt kuralı (ölçümle).
-- Sıradaki: Aşama 9 yoklaması, ardından G1 (LangGraph: tablo okuma aracı, belge karşılaştırma).
+- **Bilinen sorun (README testinde görüldü), işlem yapılmadı (kullanıcı kararı):** qwen3:4b-instruct Türkçe cevaba bazen Çince kelime karıştırıyor (Ragas sorusunda "检索" = retrieval; 14B'de q02'ye benzer). Sayaç veya prompt kuralı eklenmeyecek. Seçenek: Çin kaynaklı olmayan bir cevap modeli, kod değişmeden `LLM_MODEL` ile. Not: gemma3:12b hakem olduğu için Gemma cevap modeli olursa hakem değişmeli (self-preference, D39).
+- **Sıradaki seçenekler:**
+  1. Aşama 9 yoklaması (yapılmadı).
+  2. G1 LangGraph: tablo okuma aracı ve belge karşılaştırma. Ölçümlerde en zayıf iki tür bunlar (tablo 3/10, karşılaştırma evidence recall@5 0,533). Biterse CV'ye ölçülmüş bir "agentic" maddesi eklenir.
+  3. İsteğe bağlı: vLLM benchmark'ını tekrar denemek, prefill ölçümü.
 
 **Oturum başında:**
 1. Docker Desktop'ı aç → `docker compose -f infra/docker-compose.yml up -d qdrant`
