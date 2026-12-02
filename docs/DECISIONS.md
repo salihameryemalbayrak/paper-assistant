@@ -1052,4 +1052,11 @@ Her karar için:
   - `tests/test_mcp_server.py`: gerçek MCP `Client`'ı sunucuya aynı süreçte bağlanıyor; retriever ve çevirici sahte (Qdrant ve LLM yok, CI'da çalışır).
   - Elle: gerçek stdio alt süreci ve Inspector CLI ile `search` çağrıları kaynaklı chunk döndürdü.
 - **Görülen bir çeviri sorunu (değiştirilmedi):** "QLoRA ve vLLM ... benzer bir fikri kullanıyor" sorusu "What is the idea they are using ..." diye çevrildi; makale adları İngilizce sorgudan düştü. Türkçe dense kolu adları taşıdığı için iki makaleden de chunk geldi. Bu, D32/D35'teki çeviri hatalarına benzer bir örnek; G1'deki makale başına arama için de not.
-- **CV için dürüst ifade:** "Retrieval katmanını MCP sunucusu olarak dışa açtım; MCP Inspector ve otomatik testlerle doğrulandı." Bir LLM istemcisiyle uçtan uca kullanım henüz yok (G1'de değerlendirilecek).
+- **Claude Desktop ile uçtan uca (kullanıcı kararı, elle doğrulandı):**
+  - Ayar: `claude_desktop_config.json` içinde `mcpServers`. `command` olarak `uv`'nin tam yolu, `--directory` ile proje klasörü.
+  - İlk denemede sunucu görünmedi. Neden: uygulama ayar dosyasını yalnızca açılışta okuyor ve ayar, uygulama açıldıktan 13 sn sonra yazılmıştı (log: "no stdio servers connected"). ⌘Q ile kapatıp açınca bağlandı ("Connected to paper-assistant (1 tools)").
+  - Soru: "QLoRA belleği nasıl azaltıyor?" Claude önce `papers://list`'i okudu, sonra `search`'ü kendi kararıyla çağırdı (embedding modeli o anda yüklendi; uygulamanın log'unda `tools/call` satırı görünmüyor).
+  - Cevaptaki 10 sayısal/teknik iddianın hepsi etiketteki sayfanın chunk'ında bulundu (`data/chunks.jsonl` ile kontrol edildi; ör. 780 GB → 48 GB s.2, blok boyutu 64/256 s.5, sınırlama s.15).
+  - Kusurlar: (1) Claude etikete bölüm adını da ekledi (`[qlora, s.2, §1 Introduction]`); bizim `check_citations` birebir eşleşme aradığı için bunu "uydurma" sayardı. (2) "Veritabanında başka makale bulunmadı" dedi; yanlış (18 makale var, yalnızca bu sorunun sonuçları QLoRA'dandı).
+  - Gizlilik: soru ve dönen chunk'lar istemcinin model sağlayıcısına gider. Chunk'lar CC BY makalelerden.
+- **CV için dürüst ifade:** "Retrieval katmanını MCP sunucusu olarak dışa açtım; Claude Desktop bu aracı kullanarak kaynaklı cevap veriyor (elle doğrulandı); MCP Inspector ve otomatik testlerle test edildi." Buradaki cevap kalitesi Claude'un. README'deki ölçülmüş sonuçlar (qwen3:4b) ile karıştırılmaz; Claude Desktop ile ölçüm yapılmadı.

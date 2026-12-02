@@ -18,7 +18,7 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 **2026-12-02 oturumu: genişletilmiş sürüm için sade plan seçildi.**
 - **Değerlendirilip çıkarılanlar:** büyük "araştırma ajanı" planı (dış makale arama/indirme, insan onayı, checkpointer, serbest tool calling ile çok araçlı ajan, tablo hesap aracı). Gerekçe: projeye göre fazla karmaşık; bir kısmı ölçülemiyor; 4B modelin araç çağırma güvenilirliği bilinmiyor.
 - **Sade plan:**
-  1. [x] MCP sunucusu (G3, D50): `app/mcp_server.py`. `search` aracı ve `papers://list` kaynağı. Inspector CLI ve testlerle doğrulandı. Node.js kuruldu (Inspector için).
+  1. [x] MCP sunucusu (G3, D50): `app/mcp_server.py`. `search` aracı ve `papers://list` kaynağı. Inspector CLI, testler ve Claude Desktop ile (elle) doğrulandı. Node.js kuruldu (Inspector için).
   2. [ ] Küçük LangGraph akışı (G1): `route` (karşılaştırma mı, hangi makaleler) → tek arama ya da makale başına arama → cevap → deterministik kontrol → ret/kısmi ise sorguyu bir kez yeniden yazıp arama. Serbest tool calling yok. 49 soruda baseline'a karşı ölçülür; "agentic" ancak kazanç varsa CV'ye yazılır.
   3. [ ] İsteğe bağlı: tablo düzeltmesi, veri tarafında (altyazı tekrarı, satır satır metin; D36).
 - **Disk:** Boş alan 8,5 GB'a düştü (11-28'de ~23 GB). Kaynağı araştırılmadı; yeni model indirmeden önce bakılmalı.

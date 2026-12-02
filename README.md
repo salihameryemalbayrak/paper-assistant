@@ -237,8 +237,28 @@ npx @modelcontextprotocol/inspector --cli uv run python -m app.mcp_server \
 ```
 
 `uv run mcp dev app/mcp_server.py` does not work here: it loads the file by path, so the
-`app` package is not importable. Clients started from another folder need the project as
-working directory, e.g. command `uv`, args `--directory /path/to/repo run python -m app.mcp_server`.
+`app` package is not importable.
+
+**Claude Desktop:** add the server to `~/Library/Application Support/Claude/claude_desktop_config.json`
+(macOS), then quit the app completely (⌘Q) and reopen it. Use absolute paths: apps started
+from the Dock do not see your shell's `PATH`, and the project must be the working directory.
+
+```json
+{
+  "mcpServers": {
+    "paper-assistant": {
+      "command": "/opt/homebrew/bin/uv",
+      "args": ["--directory", "/path/to/repo", "run", "python", "-m", "app.mcp_server"]
+    }
+  }
+}
+```
+
+Checked by hand: asked in Turkish how QLoRA reduces memory, Claude read `papers://list`,
+called `search` and answered with citations such as `[qlora, s.5, §3 ...]`; every claim was
+found on the cited page. The answer quality there is Claude's, not the measured
+Qwen3 4B results above. Questions and retrieved passages are sent to the client's model
+provider. Server logs: `~/Library/Logs/Claude/mcp-server-paper-assistant.log`.
 
 ## Run with Docker
 
