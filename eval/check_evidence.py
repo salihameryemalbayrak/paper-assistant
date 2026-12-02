@@ -1,4 +1,5 @@
-"""Machine verification of eval questions that no human checked (verified=false).
+"""Machine verification of eval questions that no human checked (verified=false), and of
+the evidence later added to human-verified questions (q01-q20).
 
 The questions and expected answers are drafted by an LLM (Claude). Instead of a human
 reading every PDF page, each unverified question carries evidence that is checked here
@@ -80,13 +81,19 @@ def main() -> None:
 
     human = [i for i in items if i.verified]
     machine = [i for i in items if not i.verified]
+    # Human-verified questions may carry evidence too (added later for evidence recall
+    # and the oracle-context eval); their quotes are checked the same way.
+    checked = [i for i in items if not i.verified or i.evidence or i.absent_terms]
     failures, split_quotes = 0, 0
-    for item in machine:
+    failed_ids: set[str] = set()
+    for item in checked:
         if item.type == QuestionType.UNANSWERABLE:
             problems = [f"found in document: {t}" for t in present_terms(item, doc_text)]
         else:
             problems = [f"quote not on its page: {q[:70]}" for q in missing_quotes(item, page_text)]
         failures += bool(problems)
+        if problems:
+            failed_ids.add(item.id)
         split = [
             e.quote[:60]
             for e in item.evidence
@@ -100,8 +107,12 @@ def main() -> None:
             + "".join(f"\n       warning, split across chunks: {q}" for q in split)
         )
 
+    failed_machine = sum(1 for i in machine if i.id in failed_ids)
     print(f"\n{len(items)} questions: {len(human)} verified by a human, "
-          f"{len(machine) - failures} by evidence, {failures} failed")  # fmt: skip
+          f"{len(machine) - failed_machine} by evidence, {failed_machine} failed")  # fmt: skip
+    human_checked = [i for i in human if i.evidence or i.absent_terms]
+    print(f"human-verified questions with evidence checked: {len(human_checked)}, "
+          f"failed: {len(failed_ids) - failed_machine}")  # fmt: skip
     print(f"quotes split across chunks (evidence recall cannot find them): {split_quotes}")
     if failures:
         sys.exit(1)

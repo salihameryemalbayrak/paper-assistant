@@ -1055,8 +1055,64 @@ Her karar için:
 - **Claude Desktop ile uçtan uca (kullanıcı kararı, elle doğrulandı):**
   - Ayar: `claude_desktop_config.json` içinde `mcpServers`. `command` olarak `uv`'nin tam yolu, `--directory` ile proje klasörü.
   - İlk denemede sunucu görünmedi. Neden: uygulama ayar dosyasını yalnızca açılışta okuyor ve ayar, uygulama açıldıktan 13 sn sonra yazılmıştı (log: "no stdio servers connected"). ⌘Q ile kapatıp açınca bağlandı ("Connected to paper-assistant (1 tools)").
-  - Soru: "QLoRA belleği nasıl azaltıyor?" Claude önce `papers://list`'i okudu, sonra `search`'ü kendi kararıyla çağırdı (embedding modeli o anda yüklendi; uygulamanın log'unda `tools/call` satırı görünmüyor).
+  - Soru: "QLoRA belleği nasıl azaltıyor?" Claude önce `papers://list`'i okudu, sonra `search`'ü kendi kararıyla çağırdı (embedding modeli o anda yüklendi; uygulamanın log'unda `tools/call` satırı görünmüyor, ama ekranda "paper-assistant: Search" araç çağrısı görünüyor: `docs/images/claude_desktop_mcp.png`).
   - Cevaptaki 10 sayısal/teknik iddianın hepsi etiketteki sayfanın chunk'ında bulundu (`data/chunks.jsonl` ile kontrol edildi; ör. 780 GB → 48 GB s.2, blok boyutu 64/256 s.5, sınırlama s.15).
   - Kusurlar: (1) Claude etikete bölüm adını da ekledi (`[qlora, s.2, §1 Introduction]`); bizim `check_citations` birebir eşleşme aradığı için bunu "uydurma" sayardı. (2) "Veritabanında başka makale bulunmadı" dedi; yanlış (18 makale var, yalnızca bu sorunun sonuçları QLoRA'dandı).
   - Gizlilik: soru ve dönen chunk'lar istemcinin model sağlayıcısına gider. Chunk'lar CC BY makalelerden.
 - **CV için dürüst ifade:** "Retrieval katmanını MCP sunucusu olarak dışa açtım; Claude Desktop bu aracı kullanarak kaynaklı cevap veriyor (elle doğrulandı); MCP Inspector ve otomatik testlerle test edildi." Buradaki cevap kalitesi Claude'un. README'deki ölçülmüş sonuçlar (qwen3:4b) ile karıştırılmaz; Claude Desktop ile ölçüm yapılmadı.
+
+### D51. İlk 20 soruya kanıt; oracle bağlam deneyi: hatalar aramadan mı, modelden mi?
+- **Soru (kullanıcı):** qwen3:4b'nin 29/41 sonucu modelden mi, aramadan mı kaynaklı?
+- **Ön koşul: ilk 20 soruya kanıt eklendi.**
+  - Elle doğrulanmış q01–q20'de alıntı yoktu (o zaman `evidence` alanı henüz yoktu, D35). Bu yüzden evidence recall yalnızca 25 soru üzerinden ölçülüyordu.
+  - q01–q16: kaynak sayfanın ayrıştırılmış metninden birebir alıntılar. Tablo sorularında alıntı, tablonun Markdown satırı (ör. `| Ragas | 0.95 | 0.78 | 0.70 |`).
+  - q17–q20: `absent_terms`. Zayıf nokta: q17'de (QLoRA eğitim maliyeti) "dollar" ve "$" kullanılamadı, makaledeki bir sohbet örneğinde geçiyor ("Lee ... charges $33"). Onun yerine "usd", "price", "cost of training". q20'de "1024" kullanılamadı (girdi uzunluğu olarak geçiyor).
+  - **Kontrol betiği açığı kapandı:** `eval.check_evidence` yalnızca `verified: false` soruları kontrol ediyordu; elle doğrulanmış sorulara eklenen alıntılar kontrolsüz kalacaktı. Artık alıntısı olan her soru kontrol ediliyor. Sonuç: 49/49 geçti, iki chunk'a bölünmüş alıntı 0.
+- **Evidence recall'un tabanı değişti (25 → 41 soru):**
+
+| Retriever | 25 soru (2026-11-28) | 41 soru (2026-12-02) |
+|---|---|---|
+| Dense TR | 0,407 | 0,362 |
+| BM25 EN | 0,353 | 0,370 |
+| Dense TR + BM25 EN | 0,587 | 0,496 |
+| **hybrid_en (varsayılan)** | 0,707 | **0,593** |
+
+  - Sayfa düzeyindeki sayılar dört retriever'da birebir aynı çıktı (tekrarlanabilirlik).
+  - Yeni 16 sorunun kendi ortalaması ~0,41: elle yazılmış ilk sorular chunk düzeyinde daha zor (q08, q09: doğru sayfa, yanlış chunk; D28).
+  - Sıralama değişmedi; varsayılan retriever hâlâ en iyisi.
+  - **CI kapısı** `--min-evidence5` 0,67 → 0,57. Kural aynı ("ölçülen değerden yaklaşık bir soru aşağıda", 1/41 ≈ 0,024). Ölçüt gevşetilmedi; tabanı genişledi. Değiştirilmeseydi CI kırmızı olurdu.
+- **Oracle bağlam deneyi (`eval.run --answers --oracle`):**
+  - Her sorunun kanıt alıntılarını içeren chunk'lar bağlamın **başına** konur, kalan yerler normal aramanın sonuçlarıyla 5'e tamamlanır.
+  - Neden doldurma: yalnızca oracle chunk'ları verilseydi bağlam hem kısalır hem temizlenirdi; iki değişken birden değişirdi. Böylece tek fark "kanıt kesin olarak bağlamda".
+  - Aynı model (qwen3:4b-instruct, sıcaklık 0), aynı prompt, canlı çeviri, aynı hakem (gemma3:12b, answer accuracy). "Dokümanda yok" soruları normal aramayla çalıştı: 8/8 doğru ret.
+  - Tekrarlanabilirlik kontrolü: bağlamı baseline ile birebir aynı kalan 5 soruda cevaplar da birebir aynı çıktı.
+- **Sonuç** (41 cevaplanabilir soru; answer accuracy ≥ 0,5):
+
+| | Baseline (gerçek arama) | Oracle (kanıt bağlamda) |
+|---|---|---|
+| **Doğru** | 29/41 | **35/41** |
+| Ortalama answer accuracy | 0,470 | 0,610 |
+| Tek sayfa | 15/15 | 14/15 |
+| Tablo | 3/10 | **7/10** |
+| Şekil | 4/8 | **7/8** |
+| Karşılaştırma | 7/8 | 7/8 |
+
+- **Baseline'ın 12 yanlışının dökümü:**
+
+| Neden | Sorular | Sayı |
+|---|---|---|
+| **Yalnızca arama:** kanıt bağlamda yoktu, verilince doğru | q08, q09, q12, q13, q25, q31, q36 | 7 |
+| **Yalnızca model:** kanıt bağlamdaydı, yine yanlış | q32, q33, q45 | 3 |
+| **İkisi:** kanıt yoktu, verilince de yanlış | q11, q15 | 2 |
+
+  - Oracle ile doğruya dönen 7 cevap elle okundu, hepsi gerçekten doğru (q31'de fark yazılmamış, sayılar doğru).
+  - q23 ters yöne döndü (0,5 → 0,25): iki cevap da özünde aynı ("Hayır", ama ~100B ölçek bulgusu eksik). Model hatası değil, hakemin sınır gürültüsü. Tek koşuda ±1 soru oynama bekleniyor.
+- **Yorum:**
+  - **Hataların çoğu aramadan.** Arama kusursuz olsa 4B model 29 → 35/41 olurdu. Karşılaştırma: aynı (gerçek) aramayla 14B model 33/41 (D48). Yani bu derlemde **aramayı iyileştirmek, modeli 3,5 kat büyütmekten daha fazla kazandırabilir**. Projenin "zorluk aramada" ilkesini sayıyla destekliyor. (Dikkat: 35/41 hakem sayısı, 33/41 hakem + bir elle düzeltme; ikisi de tek koşu.)
+  - **Kalan model hatalarının 4/6'sı gereksiz ret:** q11, q15, q32, q45'te kanıt bağlamdayken model "Dokümanda bulamadım." diyor. 4B, prompt'taki "bağlamda yoksa reddet" kuralını fazla katı uyguluyor. Diğer ikisi (q23, q33) yanlış okuma/hesap.
+  - **Tablo darboğazı ikiye bölünüyor:** 3/10 → 7/10'luk kısım arama (gerekli satır gelmiyordu: q08, q09, q25, q31); kalan 3 tablo hatası (q32, q33, q45) model. D36'daki "darboğaz LLM'in tablo okuması" teşhisi yalnızca kısmen doğruymuş.
+- **Bundan çıkan öncelikler:**
+  1. Arama: tablo ve şekil chunk'larının doğru satıra/altyazıya ulaşması (tablo altyazı tekrarı, D36; şekil sorularında R@1 = 0).
+  2. Model tarafında ölçülebilir küçük bir adım: gereksiz retleri azaltacak bir prompt değişikliği. Doğru ret oranı (8/8) bozulmamalı.
+  3. G1 (LangGraph) bu bulguya göre şekillenir: ret gelince yeniden arama döngüsü, kanıt bağlamdayken gereksiz reddi düzeltemez (sorgu değil, model sorunu). Makale başına arama ise karşılaştırma sorularında (7/8 → 7/8, değişmedi) kazanç vaat etmiyor; q15'in sorunu iki tarafta da.
+- **Sınırlar:** Tek koşu, tek hakem (gemma3:12b, sayılarda cömert olabilir). Oracle, kanıtı bağlamın başına koyuyor; "doğru chunk birinci sırada" da olası bir yardım (sıra etkisi ayrıca ölçülmedi). Kanıt alıntılarını ilk 20 soru için Claude seçti; elle doğrulanmış cevaplarla tutarlı ve betikle sayfada bulunduğu kontrol edildi.

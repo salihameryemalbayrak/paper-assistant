@@ -57,18 +57,20 @@ terms (`term`), in other words (`paraphrase`), or needing a calculation or combi
 automatically by verbatim evidence quotes from the cited pages
 ([D35](docs/DECISIONS.md)). Setup: 18 papers, 1,734 chunks, MacBook Air M4 (16 GB).
 
-**Retrieval** (41 answerable questions; evidence recall on the 25 with evidence quotes;
+**Retrieval** (41 answerable questions, all with evidence quotes since 2026-12-02;
 multilingual-e5-small, 20 results per branch):
 
 | Retriever | Recall@5 (page) | Recall@10 | MRR | Evidence recall@5 (chunk) | R@5 `term` | R@5 `paraphrase` | R@5 `inference` |
 |---|---|---|---|---|---|---|---|
-| Dense, Turkish query | 0.561 | 0.780 | 0.512 | 0.407 | 0.500 | 0.571 | 0.636 |
-| BM25, English query | 0.695 | 0.829 | **0.580** | 0.353 | **0.844** | 0.643 | 0.545 |
-| Dense TR + BM25 EN | 0.768 | 0.866 | 0.509 | 0.587 | 0.719 | 0.893 | 0.682 |
-| **Dense TR + dense EN + BM25 EN (default)** | **0.780** | **0.866** | 0.539 | **0.707** | 0.719 | **0.893** | **0.727** |
+| Dense, Turkish query | 0.561 | 0.780 | 0.512 | 0.362 | 0.500 | 0.571 | 0.636 |
+| BM25, English query | 0.695 | 0.829 | **0.580** | 0.370 | **0.844** | 0.643 | 0.545 |
+| Dense TR + BM25 EN | 0.768 | 0.866 | 0.509 | 0.496 | 0.719 | 0.893 | 0.682 |
+| **Dense TR + dense EN + BM25 EN (default)** | **0.780** | **0.866** | 0.539 | **0.593** | 0.719 | **0.893** | **0.727** |
 
 Page-level recall counts a hit when any chunk from the right page is retrieved; evidence
 recall asks whether the sentence or table row the answer needs actually reaches the model.
+Until 2026-12-02 only the 25 LLM-drafted questions had evidence quotes (default: 0.707);
+the 16 hand-checked ones got them too, and they are harder at chunk level ([D51](docs/DECISIONS.md)).
 
 **Answers** (Qwen3 4B Instruct, 5 chunks of context; judge: Gemma 3 12B, local):
 
@@ -101,6 +103,22 @@ With good retrieval the 4B model is enough for single-page and paraphrased quest
 does not fit next to Docker and is ~3× slower. Both run free, locally; a commercial API was
 not measured.
 
+**Where do the errors come from?** An oracle run puts the chunks holding each question's
+evidence quotes first in the context (filled up to 5 with the normal results), so only
+"is the evidence there" changes (`uv run python -m eval.run --answers --oracle`; [D51](docs/DECISIONS.md)):
+
+| Qwen3 4B Instruct | Real retrieval | Evidence guaranteed (oracle) |
+|---|---|---|
+| Correct (answer accuracy ≥ 0.5) | 29/41 | **35/41** |
+| Tables | 3/10 | **7/10** |
+| Figures | 4/8 | **7/8** |
+
+Of the 12 wrong answers, 7 were retrieval misses (correct once the evidence was given),
+3 were the model's (evidence in context, still wrong) and 2 both. With perfect retrieval the
+4B model would beat the 14B model on today's retrieval (33/41): here, better search pays
+more than a 3.5× larger model. Most remaining model errors are needless refusals ("not in the
+documents" with the evidence in context). Single run, one judge.
+
 **Findings**
 - **Query translation is what makes BM25 work** on Turkish questions over English papers
   (MRR 0.485 → 0.646 in an early 20-question run, [D32](docs/DECISIONS.md)).
@@ -113,7 +131,7 @@ not measured.
 - **Decisions were re-measured as the eval set grew:** a retriever rejected on 20 questions
   and 5 papers became the default on 49 questions and 18 papers ([D46](docs/DECISIONS.md)).
 - **Robust to how names are typed:** with all questions in lowercase ("qlora", "ares"), evidence
-  recall@5 fell from 0.707 to 0.493, mostly because the translator no longer recognized the
+  recall@5 (on the 25 questions that then had evidence quotes) fell from 0.707 to 0.493, mostly because the translator no longer recognized the
   names. Restoring their usual spelling from a corpus-derived vocabulary (truecasing) brings it
   back to 0.707 ([D47](docs/DECISIONS.md); `uv run python -m eval.robustness`).
 - **Main remaining weakness:** reading tables with a 4B model, even when the right rows are
@@ -253,6 +271,8 @@ from the Dock do not see your shell's `PATH`, and the project must be the workin
   }
 }
 ```
+
+![Claude Desktop calls the paper-assistant search tool over MCP and answers in Turkish with [paper, page, section] citations](docs/images/claude_desktop_mcp.png)
 
 Checked by hand: asked in Turkish how QLoRA reduces memory, Claude read `papers://list`,
 called `search` and answered with citations such as `[qlora, s.5, §3 ...]`; every claim was

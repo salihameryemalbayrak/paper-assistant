@@ -41,3 +41,54 @@ def test_percentile_nearest_rank():
     assert percentile(values, 50) == 10.0
     assert percentile(values, 95) == 19.0
     assert percentile([7.0], 95) == 7.0
+
+
+def _chunk(cid: str, paper: str, text: str):
+    from ingest.chunk import Chunk
+
+    return Chunk(id=cid, paper=paper, page=1, pages=[1], section="1 Intro", type="text",
+                 text=text, search_text=text)  # fmt: skip
+
+
+def _item(quotes: list[tuple[str, str]]):
+    from eval.dataset import EvalItem
+
+    return EvalItem(
+        id="q99", type="single_page", phrasing="term", question="Soru?", answer="Cevap",
+        sources=[{"paper": p, "page": 1} for p in sorted({p for p, _ in quotes})],
+        evidence=[{"paper": p, "page": 1, "quote": q} for p, q in quotes],
+    )  # fmt: skip
+
+
+def test_oracle_docs_picks_the_chunk_of_each_quote_once():
+    from eval.run import oracle_docs
+
+    chunks = [
+        _chunk("a-1", "a", "Nothing here."),
+        _chunk("a-2", "a", "The   answer is 42 and   it is İSTANBUL."),  # whitespace, case
+        _chunk("b-1", "b", "The answer is 42 and it is istanbul, too."),  # other paper
+        _chunk("a-3", "a", "Second fact: seven days a week."),
+    ]
+    item = _item([("a", "the answer is 42 and it is istanbul"),
+                  ("a", "Second fact: seven days a week"),
+                  ("a", "The answer is 42 and it")])  # same chunk again  # fmt: skip
+
+    assert [d.metadata["chunk_id"] for d in oracle_docs(item, chunks)] == ["a-2", "a-3"]
+
+
+def test_with_oracle_puts_evidence_first_and_keeps_k():
+    from langchain_core.runnables import RunnableLambda
+
+    from eval.run import with_oracle
+
+    def doc(cid: str) -> Document:
+        return Document(page_content=cid, metadata={"chunk_id": cid})
+
+    retriever = RunnableLambda(lambda q: [doc("r1"), doc("o1"), doc("r2"), doc("r3")])
+    wrapped = with_oracle(retriever, {"Soru?": [doc("o1"), doc("o2")]}, k=4)
+
+    ids = [d.metadata["chunk_id"] for d in wrapped.invoke({"tr": "Soru?", "en": "Q?"})]
+    assert ids == ["o1", "o2", "r1", "r2"]  # oracle first, o1 not repeated, cut at k
+    # a question without evidence (e.g. unanswerable) gets the plain retrieval
+    plain = [d.metadata["chunk_id"] for d in wrapped.invoke({"tr": "Başka?"})]
+    assert plain == ["r1", "o1", "r2", "r3"]

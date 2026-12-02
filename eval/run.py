@@ -195,6 +195,37 @@ def run_fast(
     }
 
 
+def oracle_docs(item, chunks: list) -> list[Document]:
+    """The chunks that contain the item's evidence quotes (first match per quote, in quote
+    order, no duplicates): the context a perfect retriever would put first."""
+    from eval.check_evidence import normalize
+    from ingest.index import chunk_to_document
+
+    picked: dict[str, Document] = {}
+    for e in item.evidence:
+        quote = normalize(e.quote)
+        for c in chunks:
+            if c.paper == e.paper and quote in normalize(c.text):
+                picked.setdefault(c.id, chunk_to_document(c))
+                break
+    return list(picked.values())
+
+
+def with_oracle(retriever, oracle: dict[str, list[Document]], k: int):
+    """Wrap a retriever: the question's oracle chunks first, then the retrieved ones, k in
+    all. Keeps the context as long (and as noisy) as a normal run; only "is the evidence
+    there" changes. oracle maps the (truecased) question to its chunks; questions without
+    evidence (unanswerable ones) get the plain retrieval."""
+
+    def retrieve(query: Query) -> list[Document]:
+        first = oracle.get(query["tr"], [])
+        ids = {d.metadata["chunk_id"] for d in first}
+        rest = [d for d in retriever.invoke(query) if d.metadata["chunk_id"] not in ids]
+        return (first + rest)[:k]
+
+    return RunnableLambda(retrieve)
+
+
 def _found(item, texts: list[str], k: int) -> str | None:
     """ "2/3": evidence quotes of the question found in the top-k texts; None without any."""
     if not item.evidence:
@@ -235,13 +266,17 @@ def summarize_answers(rows: list[dict]) -> dict:
     }
 
 
-def run_answers(model: str, stored_translations: bool = False) -> dict:
+def run_answers(model: str, stored_translations: bool = False, oracle: bool = False) -> dict:
     """The full chain on every question.
 
     stored_translations: use eval/translations.jsonl instead of translating live. Same
     English queries as the translation model gives (deterministic, 41/41 identical, D47),
     but only the answering LLM has to be in memory: comparing a 14B model, live
     translation made Ollama swap the two models on every question (D48).
+
+    oracle: the chunks holding each question's evidence quotes are put first in the
+    context (with_oracle). Separates "retrieval missed the evidence" from "the model
+    misread it" (D51).
     """
     settings = get_settings()
     items = load_dataset(DATASET)
@@ -258,7 +293,20 @@ def run_answers(model: str, stored_translations: bool = False) -> dict:
         translator = RunnableLambda(lambda question: english[question])
     elif needs_translation(settings.retriever, reranker):
         translator = build_translator(get_chat_model(settings, settings.translate_model or None))
-    chain = build_chain(retriever, llm, translator, load_vocabulary())
+    vocab = load_vocabulary()
+    oracle_chunks: dict[str, list[Document]] = {}
+    if oracle:
+        from ingest.chunk import load_chunks
+
+        chunks = load_chunks()
+        # keyed by the truecased question: that is what the retriever receives (D47)
+        oracle_chunks = {
+            truecase(item.question, vocab): oracle_docs(item, chunks)
+            for item in items
+            if item.evidence
+        }
+        retriever = with_oracle(retriever, oracle_chunks, CONTEXT_K)
+    chain = build_chain(retriever, llm, translator, vocab)
     chain.invoke("warm-up")  # loads the embedding model and the LLM (not traced)
 
     # One Langfuse trace per question, all in one session for this run (if keys are set).
@@ -321,6 +369,13 @@ def run_answers(model: str, stored_translations: bool = False) -> dict:
         "retrieval": f"{settings.retriever}, "
         f"{describe_query(settings.retriever, 'live, same LLM', reranker)}"
         f"{describe_reranker(reranker, candidates)}, context_k={CONTEXT_K}",
+        "oracle": (
+            "evidence chunks first, then the retrieved ones up to context_k "
+            f"({sum(map(len, oracle_chunks.values()))} oracle chunks, "
+            f"{len(oracle_chunks)} questions)"
+            if oracle
+            else None
+        ),
         "summary": summarize_answers(rows),
         "per_question": rows,
     }
@@ -399,13 +454,17 @@ def main() -> None:
         "--stored-translations", action="store_true",
         help="--answers: English queries from eval/translations.jsonl, no live translation",
     )  # fmt: skip
+    parser.add_argument(
+        "--oracle", action="store_true",
+        help="--answers: put each question's evidence chunks first in the context (D51)",
+    )  # fmt: skip
     parser.add_argument("--min-recall5", type=float, help="fail if page-level recall@5 is lower")
     parser.add_argument("--min-evidence5", type=float, help="fail if evidence recall@5 is lower")
     args = parser.parse_args()
 
     model = args.model or get_settings().embedding_model
     if args.answers:
-        result = run_answers(model, args.stored_translations)
+        result = run_answers(model, args.stored_translations, args.oracle)
         for row in result["per_question"]:
             flags = f" {row['kind'].upper()}" + " INVENTED" * bool(row["invented_citations"])
             print(f"\n{row['id']} ({row['type']}, {row['seconds']}s){flags}\n{row['answer']}")
@@ -415,7 +474,10 @@ def main() -> None:
         rerank = f"_rerank_{get_settings().reranker}" if get_settings().reranker else ""
         depth = f"_depth{result['retrieval_depth']}" if result["retrieval_depth"] else ""
         docs = f"{result['corpus']['docs']}docs"
-        name = f"{result['date'][:10]}_{docs}_{result['retriever']}{depth}{rerank}_{slug}.json"
+        oracle = "_oracle" if result["oracle"] else ""
+        name = (
+            f"{result['date'][:10]}_{docs}_{result['retriever']}{depth}{rerank}{oracle}_{slug}.json"
+        )
         out = unique_path(ANSWERS_DIR / name)
         out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"saved -> {out}")

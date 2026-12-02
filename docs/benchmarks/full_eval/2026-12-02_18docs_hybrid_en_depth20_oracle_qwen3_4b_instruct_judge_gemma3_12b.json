@@ -1,0 +1,474 @@
+{
+  "mode": "full",
+  "date": "2026-12-02T21:15:43",
+  "git_commit": "31d6e0f-dirty",
+  "hardware": "Apple M4, macOS 26.6.2",
+  "answers_file": "docs/benchmarks/answers/2026-12-02_18docs_hybrid_en_depth20_oracle_qwen3_4b_instruct.json",
+  "answering_llm": "qwen3:4b-instruct @ http://localhost:11434/v1",
+  "judge": "gemma3:12b @ http://localhost:11434/v1",
+  "judge_temperature": 0.0,
+  "metrics": [
+    "faithfulness",
+    "answer_relevancy",
+    "answer_accuracy"
+  ],
+  "ragas_metrics": "ragas.metrics.collections Faithfulness, AnswerRelevancy(strictness=1), AnswerAccuracy",
+  "faithfulness_context": "chunks under their citation labels, as in the answer prompt",
+  "answer_relevancy_embeddings": "intfloat/multilingual-e5-small",
+  "answer_accuracy_refusals": "scored 0 without a judge call",
+  "scored": 41,
+  "limit": null,
+  "seconds_total": 6957,
+  "seconds_per_question_median": 145.2,
+  "summary": {
+    "all": {
+      "faithfulness": {
+        "mean": 0.94,
+        "n": 36,
+        "not_scored": 1
+      },
+      "answer_relevancy": {
+        "mean": 0.8779,
+        "n": 37,
+        "not_scored": 0
+      },
+      "answer_accuracy": {
+        "mean": 0.6098,
+        "n": 41,
+        "not_scored": 0
+      }
+    },
+    "single_page": {
+      "faithfulness": {
+        "mean": 0.9472,
+        "n": 15,
+        "not_scored": 0
+      },
+      "answer_relevancy": {
+        "mean": 0.8775,
+        "n": 15,
+        "not_scored": 0
+      },
+      "answer_accuracy": {
+        "mean": 0.7167,
+        "n": 15,
+        "not_scored": 0
+      }
+    },
+    "table": {
+      "faithfulness": {
+        "mean": 0.875,
+        "n": 8,
+        "not_scored": 0
+      },
+      "answer_relevancy": {
+        "mean": 0.8901,
+        "n": 8,
+        "not_scored": 0
+      },
+      "answer_accuracy": {
+        "mean": 0.575,
+        "n": 10,
+        "not_scored": 0
+      }
+    },
+    "figure": {
+      "faithfulness": {
+        "mean": 1.0,
+        "n": 7,
+        "not_scored": 0
+      },
+      "answer_relevancy": {
+        "mean": 0.877,
+        "n": 7,
+        "not_scored": 0
+      },
+      "answer_accuracy": {
+        "mean": 0.5625,
+        "n": 8,
+        "not_scored": 0
+      }
+    },
+    "comparison": {
+      "faithfulness": {
+        "mean": 0.9385,
+        "n": 6,
+        "not_scored": 1
+      },
+      "answer_relevancy": {
+        "mean": 0.8657,
+        "n": 7,
+        "not_scored": 0
+      },
+      "answer_accuracy": {
+        "mean": 0.5,
+        "n": 8,
+        "not_scored": 0
+      }
+    }
+  },
+  "per_question": [
+    {
+      "id": "q01",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8842,
+      "answer_accuracy": 1.0,
+      "seconds": 125.1
+    },
+    {
+      "id": "q02",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 0.875,
+      "answer_relevancy": 0.9193,
+      "answer_accuracy": 0.5,
+      "seconds": 141.0
+    },
+    {
+      "id": "q03",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9135,
+      "answer_accuracy": 0.5,
+      "seconds": 115.1
+    },
+    {
+      "id": "q04",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8139,
+      "answer_accuracy": 1.0,
+      "seconds": 94.8
+    },
+    {
+      "id": "q05",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8364,
+      "answer_accuracy": 0.75,
+      "seconds": 117.8
+    },
+    {
+      "id": "q06",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8835,
+      "answer_accuracy": 0.75,
+      "seconds": 134.4
+    },
+    {
+      "id": "q07",
+      "type": "table",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8857,
+      "answer_accuracy": 1.0,
+      "seconds": 116.5
+    },
+    {
+      "id": "q08",
+      "type": "table",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8721,
+      "answer_accuracy": 0.75,
+      "seconds": 110.5
+    },
+    {
+      "id": "q09",
+      "type": "table",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9122,
+      "answer_accuracy": 0.75,
+      "seconds": 139.7
+    },
+    {
+      "id": "q10",
+      "type": "table",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9036,
+      "answer_accuracy": 0.75,
+      "seconds": 121.8
+    },
+    {
+      "id": "q11",
+      "type": "figure",
+      "kind": "refusal",
+      "answer_accuracy": 0.0,
+      "seconds": 0.0
+    },
+    {
+      "id": "q12",
+      "type": "figure",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9212,
+      "answer_accuracy": 0.75,
+      "seconds": 152.5
+    },
+    {
+      "id": "q13",
+      "type": "figure",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8789,
+      "answer_accuracy": 1.0,
+      "seconds": 145.2
+    },
+    {
+      "id": "q14",
+      "type": "comparison",
+      "kind": "partial",
+      "faithfulness": 0.9091,
+      "answer_relevancy": 0.8104,
+      "answer_accuracy": 0.5,
+      "seconds": 219.0
+    },
+    {
+      "id": "q15",
+      "type": "comparison",
+      "kind": "refusal",
+      "answer_accuracy": 0.0,
+      "seconds": 0.0
+    },
+    {
+      "id": "q16",
+      "type": "comparison",
+      "kind": "partial",
+      "faithfulness": 0.8889,
+      "answer_relevancy": 0.829,
+      "answer_accuracy": 0.5,
+      "seconds": 232.2
+    },
+    {
+      "id": "q21",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8451,
+      "answer_accuracy": 0.75,
+      "seconds": 127.3
+    },
+    {
+      "id": "q22",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.83,
+      "answer_accuracy": 0.75,
+      "seconds": 123.3
+    },
+    {
+      "id": "q23",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.8792,
+      "answer_accuracy": 0.25,
+      "seconds": 139.9
+    },
+    {
+      "id": "q24",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9124,
+      "answer_accuracy": 1.0,
+      "seconds": 122.6
+    },
+    {
+      "id": "q25",
+      "type": "table",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8987,
+      "answer_accuracy": 0.75,
+      "seconds": 142.4
+    },
+    {
+      "id": "q26",
+      "type": "figure",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8651,
+      "answer_accuracy": 0.5,
+      "seconds": 227.5
+    },
+    {
+      "id": "q27",
+      "type": "figure",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8358,
+      "answer_accuracy": 0.5,
+      "seconds": 297.7
+    },
+    {
+      "id": "q28",
+      "type": "comparison",
+      "kind": "partial",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9007,
+      "answer_accuracy": 0.5,
+      "seconds": 309.8
+    },
+    {
+      "id": "q29",
+      "type": "comparison",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.899,
+      "answer_accuracy": 0.5,
+      "seconds": 251.5
+    },
+    {
+      "id": "q31",
+      "type": "table",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9039,
+      "answer_accuracy": 1.0,
+      "seconds": 191.2
+    },
+    {
+      "id": "q32",
+      "type": "table",
+      "kind": "refusal",
+      "answer_accuracy": 0.0,
+      "seconds": 0.0
+    },
+    {
+      "id": "q33",
+      "type": "table",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8984,
+      "answer_accuracy": 0.25,
+      "seconds": 232.0
+    },
+    {
+      "id": "q34",
+      "type": "figure",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8734,
+      "answer_accuracy": 0.5,
+      "seconds": 162.4
+    },
+    {
+      "id": "q35",
+      "type": "figure",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8765,
+      "answer_accuracy": 0.75,
+      "seconds": 252.1
+    },
+    {
+      "id": "q36",
+      "type": "figure",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8878,
+      "answer_accuracy": 0.5,
+      "seconds": 295.0
+    },
+    {
+      "id": "q37",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 0.8333,
+      "answer_relevancy": 0.8886,
+      "answer_accuracy": 0.5,
+      "seconds": 240.3
+    },
+    {
+      "id": "q38",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8811,
+      "answer_accuracy": 0.75,
+      "seconds": 140.5
+    },
+    {
+      "id": "q39",
+      "type": "comparison",
+      "kind": "partial",
+      "faithfulness": 0.8333,
+      "answer_relevancy": 0.8667,
+      "answer_accuracy": 0.5,
+      "seconds": 256.4
+    },
+    {
+      "id": "q41",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.874,
+      "answer_accuracy": 0.75,
+      "seconds": 169.1
+    },
+    {
+      "id": "q42",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9189,
+      "answer_accuracy": 0.75,
+      "seconds": 236.9
+    },
+    {
+      "id": "q43",
+      "type": "single_page",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8819,
+      "answer_accuracy": 0.75,
+      "seconds": 174.3
+    },
+    {
+      "id": "q44",
+      "type": "table",
+      "kind": "answer",
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.8458,
+      "answer_accuracy": 0.5,
+      "seconds": 161.5
+    },
+    {
+      "id": "q45",
+      "type": "table",
+      "kind": "refusal",
+      "answer_accuracy": 0.0,
+      "seconds": 0.0
+    },
+    {
+      "id": "q46",
+      "type": "comparison",
+      "kind": "partial",
+      "faithfulness": null,
+      "faithfulness_error": "IncompleteOutputException: The output is incomplete due to a max_tokens length limit.",
+      "answer_relevancy": 0.8999,
+      "answer_accuracy": 0.75,
+      "seconds": 443.9
+    },
+    {
+      "id": "q47",
+      "type": "comparison",
+      "kind": "answer",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.8539,
+      "answer_accuracy": 0.75,
+      "seconds": 286.8
+    }
+  ]
+}

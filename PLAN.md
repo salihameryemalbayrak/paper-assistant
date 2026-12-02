@@ -21,6 +21,9 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
   1. [x] MCP sunucusu (G3, D50): `app/mcp_server.py`. `search` aracı ve `papers://list` kaynağı. Inspector CLI, testler ve Claude Desktop ile (elle) doğrulandı. Node.js kuruldu (Inspector için).
   2. [ ] Küçük LangGraph akışı (G1): `route` (karşılaştırma mı, hangi makaleler) → tek arama ya da makale başına arama → cevap → deterministik kontrol → ret/kısmi ise sorguyu bir kez yeniden yazıp arama. Serbest tool calling yok. 49 soruda baseline'a karşı ölçülür; "agentic" ancak kazanç varsa CV'ye yazılır.
   3. [ ] İsteğe bağlı: tablo düzeltmesi, veri tarafında (altyazı tekrarı, satır satır metin; D36).
+- **İlk 20 soruya kanıt eklendi (D51):** Evidence recall artık 41 soru üzerinden. Varsayılan retriever 0,707 (25 soru) → 0,593 (41 soru). CI kapısı `--min-evidence5` 0,57.
+- **Oracle deneyi (D51):** Kanıt kesin olarak bağlamdayken 4B 29 → 35/41 (tablo 3 → 7/10, şekil 4 → 7/8). 12 yanlışın 7'si arama, 3'ü model, 2'si ikisi. Kalan model hatalarının 4/6'sı gereksiz ret.
+  - Sonraki adaylar: (a) tablo/şekil aramasını iyileştirmek, (b) gereksiz reddi azaltan, ölçülen bir prompt değişikliği. G1 bu bulguya göre yeniden değerlendirilecek.
 - **Disk:** Boş alan 8,5 GB'a düştü (11-28'de ~23 GB). Kaynağı araştırılmadı; yeni model indirmeden önce bakılmalı.
 
 ## Önceki oturum (2026-11-28)
@@ -44,7 +47,7 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 | Ölçüt | Değer |
 |---|---|
 | Sayfa R@5 / MRR | 0,780 / 0,539 (dense TR: 0,561) |
-| Evidence recall@5 | 0,707 (dense TR: 0,407) |
+| Evidence recall@5 | 0,593 (41 soru; 25 soruda 0,707; dense TR: 0,362) |
 | Doğru cevap (answer accuracy ≥ 0,5) | 29/41; 14B ile 33/41 (D48) |
 | Doğru ret | 8/8 |
 | Küçük harfli sorular, truecasing ile | 0,493 → 0,707 evidence recall (D47) |
@@ -72,8 +75,8 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 1. Docker Desktop'ı aç → `docker compose -f infra/docker-compose.yml up -d qdrant`
 2. Ollama çalışmıyorsa `ollama serve`. Cevap modeli `qwen3:4b-instruct`, hakem `gemma3:12b` (yalnızca tam eval'de).
 3. Ortamın sağlam olduğunu doğrula:
-   - `uv run pytest` (113 test geçmeli; RAGAS kurulu değilse 4'ü atlanır)
-   - `uv run python -m eval.run --fast` (varsayılan `hybrid_en`, 18 makale, 49 soru, derinlik 20: Recall@5 0,780, MRR 0,539, evidence recall@5 0,707 çıkmalı)
+   - `uv run pytest` (154 test geçmeli; RAGAS kurulu değilse 4'ü atlanır)
+   - `uv run python -m eval.run --fast` (varsayılan `hybrid_en`, 18 makale, 49 soru, derinlik 20: Recall@5 0,780, MRR 0,539, evidence recall@5 0,593 çıkmalı; D51)
 
 **Bilinen hatalar ve sınırlamalar:**
 - **Büyük tablolar neredeyse kopya parçalara bölünüyor:** Self-RAG Tablo 2, uzun altyazıyı ve başlığı tekrarlayan 22 parçaya bölünmüş; ne dense ne BM25 doğru parçayı ayırt edebiliyor (q08). Olası çözüm: parçalarda altyazıyı kısaltmak. Ölçülerek denenecek.
