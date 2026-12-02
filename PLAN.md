@@ -13,7 +13,17 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 
 ---
 
-## Nerede kaldık (son oturum: 2026-11-28)
+## Nerede kaldık (son oturum: 2026-12-02)
+
+**2026-12-02 oturumu: genişletilmiş sürüm için sade plan seçildi.**
+- **Değerlendirilip çıkarılanlar:** büyük "araştırma ajanı" planı (dış makale arama/indirme, insan onayı, checkpointer, serbest tool calling ile çok araçlı ajan, tablo hesap aracı). Gerekçe: projeye göre fazla karmaşık; bir kısmı ölçülemiyor; 4B modelin araç çağırma güvenilirliği bilinmiyor.
+- **Sade plan:**
+  1. [x] MCP sunucusu (G3, D50): `app/mcp_server.py`. `search` aracı ve `papers://list` kaynağı. Inspector CLI ve testlerle doğrulandı. Node.js kuruldu (Inspector için).
+  2. [ ] Küçük LangGraph akışı (G1): `route` (karşılaştırma mı, hangi makaleler) → tek arama ya da makale başına arama → cevap → deterministik kontrol → ret/kısmi ise sorguyu bir kez yeniden yazıp arama. Serbest tool calling yok. 49 soruda baseline'a karşı ölçülür; "agentic" ancak kazanç varsa CV'ye yazılır.
+  3. [ ] İsteğe bağlı: tablo düzeltmesi, veri tarafında (altyazı tekrarı, satır satır metin; D36).
+- **Disk:** Boş alan 8,5 GB'a düştü (11-28'de ~23 GB). Kaynağı araştırılmadı; yeni model indirmeden önce bakılmalı.
+
+## Önceki oturum (2026-11-28)
 
 **Durum: Temel sürüm tamam.** Aşama 0–8 bitti, Aşama 9 büyük ölçüde bitti. Açık kalan tek madde ertelenen vLLM benchmark'ı. Son commit: `5605b67` (+ PLAN.md'deki Çince-kelime notu; commit/push edilmediyse önce o).
 
@@ -440,7 +450,7 @@ Türkçe soru ──► TR→EN çeviri ──► BM25(EN) + Dense(TR, EN) ─�
 - [ ] Aşama 9 — Model karşılaştırma matrisi (4B ↔ 14B tamam; vLLM/Colab ve ticari API yok, D48)
 - [ ] G1 — LangGraph agentic akış
 - [ ] G2 — Guardrails
-- [ ] G3 — MCP sunucusu
+- [x] G3 — MCP sunucusu (D50; arama aracı + makale listesi, stdio)
 - [ ] G4 — LoRA
 
 ## Açık sorular

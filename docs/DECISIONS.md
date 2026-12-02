@@ -1020,3 +1020,36 @@ Her karar için:
   - Ölçülemeyen bir özellik eklemek projenin "her sayı ölçümden gelir" kuralına ters.
 - **Kodda ne var:** `ingest/parse.py` Docling'i varsayılan ayarla çalıştırıyor. O ayarda OCR açık (`PdfPipelineOptions().do_ocr` → `True`, kurulu sürümde kontrol edildi). Yani görsel olarak gömülü metin alanları OCR'dan geçebiliyor. Ama bunun kalitesi test edilmedi ve ölçülmedi; "taranmış belgeyi destekliyor" denmez.
 - **Gerekirse:** Taranmış sayfalı, açık lisanslı bir belge ile bir eval sorusu eklenir ve OCR kalitesi ölçülür. Chunking ve arama değişmez.
+
+### D50. Aramayı MCP sunucusu olarak dışa açmak (G3)
+- **Bağlam:** Genişletilmiş sürüm için daha büyük "araştırma ajanı" planları değerlendirildi: dış makale indirme, insan onayı, checkpointer, çok araçlı ajan. Projeye göre fazla karmaşık bulundu. Sade plan: önce MCP sunucusu (bu not), sonra küçük bir LangGraph akışı (G1).
+- **MCP nedir?** Model Context Protocol, bir LLM uygulamasının dış araçları ortak bir protokolle (JSON-RPC) kullanmasını sağlar. İki taraf vardır:
+  - **İstemci (host):** LLM'i olan uygulama: bir ajan, IDE, masaüstü sohbet uygulaması ya da MCP Inspector.
+  - **Sunucu:** Araçları olan program; LLM'i yoktur. Araçlarını (ad, açıklama, argümanların JSON Schema'sı) listeler, çağrılınca çalıştırır.
+  - Akış: istemci araç listesini modele verir → model "şu aracı şu argümanla çağır" der → istemci sunucuya iletir → sonuç modele döner → cevabı model yazar.
+  - Sunucu üç tür şey sunabilir: **tool** (model çağırır), **resource** (okunabilir veri), **prompt** (hazır şablon).
+- **Ne açıldı:**
+  - `search(question, k)`: `app.ask`'taki hattın cevap adımı hariç tamamı (truecase → TR→EN çeviri → hibrit arama). Kaynak etiketli chunk'lar döner.
+  - `papers://list`: derlemdeki makaleler.
+- **Neden sunucuda cevap üreten LLM yok:** Cevabı zaten istemcinin modeli yazıyor. Sunucu ikinci bir model çalıştırsaydı hem yavaşlardı hem de istemcinin kaynak gösterme biçimini bizim prompt'umuz belirlerdi. Tek LLM çağrısı, BM25'in ihtiyaç duyduğu sorgu çevirisi.
+- **Neden stdio:** Yerel bir araç için en basit taşıma. İstemci sunucuyu alt süreç olarak başlatır; port, kimlik doğrulama ve ağ ayarı gerekmez. Uzak kullanım için aynı kod `mcp.run(transport="streamable-http")` ile HTTP'den sunulabilir (denenmedi).
+- **Kod tekrarı kaldırıldı:** Retriever ve çevirici kurulumu CLI'da (`app.ask`) ve API'de (`app.api`) ayrı ayrı yazılmıştı. MCP üçüncü kopya olmasın diye:
+  - `build_components(settings)` ayarlardan (retriever, çevirici) kurar.
+  - `build_search_chain` zincirin arama yarısıdır; `build_chain` ona cevap adımını ekler.
+  - Davranış değişmedi; mevcut testler geçti.
+- **SDK sürümü (doğrulandı, `mcp` 2.3.0):** Eski öğreticilerdeki `FastMCP` sınıfının yerini `from mcp.server import MCPServer` almış; dekoratörler aynı (`@mcp.tool()`, `@mcp.resource()`). Araç şeması tip ipuçlarından ve `pydantic.Field` sınırlarından üretiliyor: `k` 1–10 arası, soru boş olamaz. Sınır dışı çağrı hata döner, testte var.
+- **Kaynak kodda kontrol edilen davranışlar:**
+  - stdio modunda SDK stdout'u protokole ayırıyor ve başka yazıları (bizim `print`'ler) stderr'e yönlendiriyor. Protokol bozulmuyor.
+  - Senkron araç fonksiyonları ayrı bir thread'de çalışıyor (`anyio.to_thread`); uzun bir arama sunucuyu kilitlemiyor.
+  - SDK kök logger'ı varsayılan olarak INFO'ya ayarlıyor. Qdrant, Ollama ve Hugging Face'e giden her HTTP isteği log'a düşüyordu; `log_level="WARNING"` yapıldı.
+  - `mcp dev app/mcp_server.py` dosyayı yoluyla yüklüyor ve `app` paketi bulunamıyor (denendi: `ModuleNotFoundError`). Inspector doğrudan `npx @modelcontextprotocol/inspector uv run python -m app.mcp_server` ile açılıyor.
+- **Ağır yükleme ertelendi:** Embedding modeli sunucu açılırken değil ilk aramada yükleniyor. İstemci bağlanıp araçları listelediğinde bekletilmiyor.
+- **Ölçüm (Apple M4, multilingual-e5-small, qwen3:4b-instruct çeviri):**
+  - stdio bağlantısı 0,5 sn.
+  - İlk arama ~12–13 sn (model yükleme dahil), sonraki aramalar 0,7–0,8 sn.
+  - Tek ölçüm, gösterge niteliğinde.
+- **Test:**
+  - `tests/test_mcp_server.py`: gerçek MCP `Client`'ı sunucuya aynı süreçte bağlanıyor; retriever ve çevirici sahte (Qdrant ve LLM yok, CI'da çalışır).
+  - Elle: gerçek stdio alt süreci ve Inspector CLI ile `search` çağrıları kaynaklı chunk döndürdü.
+- **Görülen bir çeviri sorunu (değiştirilmedi):** "QLoRA ve vLLM ... benzer bir fikri kullanıyor" sorusu "What is the idea they are using ..." diye çevrildi; makale adları İngilizce sorgudan düştü. Türkçe dense kolu adları taşıdığı için iki makaleden de chunk geldi. Bu, D32/D35'teki çeviri hatalarına benzer bir örnek; G1'deki makale başına arama için de not.
+- **CV için dürüst ifade:** "Retrieval katmanını MCP sunucusu olarak dışa açtım; MCP Inspector ve otomatik testlerle doğrulandı." Bir LLM istemcisiyle uçtan uca kullanım henüz yok (G1'de değerlendirilecek).

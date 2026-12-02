@@ -133,6 +133,7 @@ not measured.
 | Retrieval | Qdrant, BM25, Hugging Face `sentence-transformers` (embeddings, reranker) |
 | Evaluation | RAGAS + custom Recall@k / MRR |
 | Observability | Langfuse |
+| Tool protocol | MCP server (official Python SDK): the search as a tool for any MCP client |
 | UI / Infra | Streamlit, Docker Compose, GitHub Actions |
 
 ## Quickstart
@@ -208,6 +209,37 @@ warning for any cited label that was not in the context, and the sources: each o
 the chunk given to the model and links to the paper's PDF at the cited page. The page is a
 thin client of the API (`API_URL`, default `http://localhost:8000`) and loads no model.
 
+## MCP server (search as a tool for other LLM apps)
+
+The hybrid search is also exposed as an [MCP](https://modelcontextprotocol.io) server, so
+any MCP client (an agent, an IDE, a desktop chat app) can search the papers and cite them.
+The server has no LLM of its own for answering: it returns cited passages and the client's
+model writes the answer. Only the TR → EN query translation calls the configured LLM.
+
+| Exposed | What it returns |
+|---|---|
+| tool `search(question, k=5)` | the question (truecased), its English query, and the `k` best passages (label like `[qlora, s.4, §3]`, paper, pages, section, text, PDF link), best first |
+| resource `papers://list` | the 18 papers: short name, title, arXiv id, link |
+
+```bash
+uv run python -m app.mcp_server     # stdio server: a client starts it as a subprocess
+```
+
+Qdrant and the LLM server must be running. The embedding model loads on the first search
+(~12 s on an Apple M4), later searches take under a second. To try it by hand, open the
+[MCP Inspector](https://github.com/modelcontextprotocol/inspector) (needs Node.js):
+
+```bash
+npx @modelcontextprotocol/inspector uv run python -m app.mcp_server   # browser UI
+# or without a browser:
+npx @modelcontextprotocol/inspector --cli uv run python -m app.mcp_server \
+  --method tools/call --tool-name search --tool-arg "question=Self-RAG hangi yansıtma tokenlarını kullanıyor?"
+```
+
+`uv run mcp dev app/mcp_server.py` does not work here: it loads the file by path, so the
+`app` package is not importable. Clients started from another folder need the project as
+working directory, e.g. command `uv`, args `--directory /path/to/repo run python -m app.mcp_server`.
+
 ## Run with Docker
 
 Qdrant, the API and the web UI in containers; the LLM runs natively (Ollama on a Mac uses
@@ -262,7 +294,7 @@ uv run ruff check . && uv run ruff format --check .  # lint + format check
 ## Project layout
 
 ```
-app/        # retrieval (dense, BM25, fusion, reranker), translation, answer chain, API, tracing
+app/        # retrieval (dense, BM25, fusion, reranker), translation, answer chain, API, MCP server, tracing
 ingest/     # data pipeline: download, parse (Docling), chunk, index (Qdrant)
 eval/       # eval set, metrics, fast / answer / full (RAGAS) evals, evidence checks
 ui/         # Streamlit page (a client of the API)

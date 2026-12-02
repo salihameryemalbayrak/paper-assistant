@@ -105,13 +105,15 @@ def answer_kind(answer: str) -> str:
     return "partial" if rest else "refusal"
 
 
-def build_chain(
+def build_search_chain(
     retriever: Runnable,
-    llm: BaseChatModel,
     translator: Runnable[str, str] | None = None,
     vocab: dict[str, str] | None = None,
 ) -> Runnable:
-    """question -> {"question", "query", "docs", "answer"}.
+    """question -> {"question", "query", "docs"}: the search half of the answer chain.
+
+    Shared by the answer chain below and the MCP server (app.mcp_server), which returns
+    the docs and leaves the answer to the client's own model.
 
     vocab (app.truecase): names typed in lowercase get their usual spelling before
     translation, search and the prompt ("qlora" -> "QLoRA", D47).
@@ -122,16 +124,8 @@ def build_chain(
         if translator
         else RunnableLambda(lambda question: {"tr": question})
     ).with_config(run_name="query")
-    to_prompt_inputs = RunnableLambda(
-        lambda x: {"context": format_docs(x["docs"]), "question": x["question"]}
-    ).with_config(run_name="format_context")
-    answer = (to_prompt_inputs | PROMPT | llm | StrOutputParser()).with_config(run_name="generate")
     retrieve = (itemgetter("query") | retriever).with_config(run_name="retrieve")
-    chain = (
-        RunnableParallel(question=RunnablePassthrough(), query=to_query)
-        .assign(docs=retrieve)
-        .assign(answer=answer)
-    )
+    chain = RunnableParallel(question=RunnablePassthrough(), query=to_query).assign(docs=retrieve)
     if vocab:
         chain = (
             RunnableLambda(lambda q: truecase(q, vocab)).with_config(run_name="truecase") | chain
@@ -139,31 +133,55 @@ def build_chain(
     return chain
 
 
+def build_chain(
+    retriever: Runnable,
+    llm: BaseChatModel,
+    translator: Runnable[str, str] | None = None,
+    vocab: dict[str, str] | None = None,
+) -> Runnable:
+    """question -> {"question", "query", "docs", "answer"}."""
+    to_prompt_inputs = RunnableLambda(
+        lambda x: {"context": format_docs(x["docs"]), "question": x["question"]}
+    ).with_config(run_name="format_context")
+    answer = (to_prompt_inputs | PROMPT | llm | StrOutputParser()).with_config(run_name="generate")
+    return build_search_chain(retriever, translator, vocab).assign(answer=answer)
+
+
+def build_components(settings: Any, k: int = CONTEXT_K) -> tuple[Runnable, Runnable | None]:
+    """(retriever, translator) as configured in app.config; translator None if unused.
+
+    One place for the CLI, the API (app.api) and the MCP server (app.mcp_server).
+    """
+    from app.llm import get_chat_model
+    from app.retrieval import build_retriever, needs_translation
+    from app.translate import build_translator
+
+    s = settings
+    retriever = build_retriever(
+        s.retriever, k, reranker=s.reranker, candidates=s.rerank_candidates,
+        depth=s.retrieval_depth,
+    )  # fmt: skip
+    translator = (
+        build_translator(get_chat_model(s, s.translate_model or None))
+        if needs_translation(s.retriever, s.reranker)
+        else None
+    )
+    return retriever, translator
+
+
 def main() -> None:
     from app.config import get_settings
     from app.llm import get_chat_model
-    from app.retrieval import build_retriever, needs_translation
     from app.tracing import flush, get_callbacks, trace_config
-    from app.translate import build_translator
+    from app.truecase import load_vocabulary
 
     question = " ".join(sys.argv[1:]).strip()
     if not question:
         sys.exit('usage: uv run python -m app.ask "soru"')
 
     settings = get_settings()
-    llm = get_chat_model(settings)
-    retriever = build_retriever(
-        settings.retriever, CONTEXT_K, reranker=settings.reranker,
-        candidates=settings.rerank_candidates, depth=settings.retrieval_depth,
-    )  # fmt: skip
-    translator = (
-        build_translator(get_chat_model(settings, settings.translate_model or None))
-        if needs_translation(settings.retriever, settings.reranker)
-        else None
-    )
-    from app.truecase import load_vocabulary
-
-    chain = build_chain(retriever, llm, translator, load_vocabulary())
+    retriever, translator = build_components(settings)
+    chain = build_chain(retriever, get_chat_model(settings), translator, load_vocabulary())
 
     callbacks = get_callbacks(settings)
     config = trace_config(callbacks, name="ask", tags=[settings.retriever, settings.llm_model])

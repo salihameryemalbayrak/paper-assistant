@@ -22,7 +22,14 @@ from fastapi import FastAPI, HTTPException
 from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field, field_validator
 
-from app.ask import CONTEXT_K, answer_kind, build_chain, check_citations, citation_label
+from app.ask import (
+    CONTEXT_K,
+    answer_kind,
+    build_chain,
+    build_components,
+    check_citations,
+    citation_label,
+)
 
 
 class AskRequest(BaseModel):
@@ -86,24 +93,14 @@ def build_engine() -> Engine:
     """The real chain, configured from app.config (same as `python -m app.ask`)."""
     from app.config import get_settings
     from app.llm import get_chat_model
-    from app.retrieval import build_retriever, needs_translation
     from app.tracing import get_callbacks
-    from app.translate import build_translator
     from app.truecase import load_vocabulary
     from app.vectorstore import get_vectorstore
     from ingest.download import SOURCES_FILE, parse_sources
 
     s = get_settings()
     llm = get_chat_model(s)
-    retriever = build_retriever(
-        s.retriever, CONTEXT_K, reranker=s.reranker, candidates=s.rerank_candidates,
-        depth=s.retrieval_depth,
-    )  # fmt: skip
-    translator = (
-        build_translator(get_chat_model(s, s.translate_model or None))
-        if needs_translation(s.retriever, s.reranker)
-        else None
-    )
+    retriever, translator = build_components(s, CONTEXT_K)
 
     def health() -> dict[str, Any]:
         store = get_vectorstore()
