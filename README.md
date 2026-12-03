@@ -1,15 +1,17 @@
 # Paper Assistant: Turkish Q&A over AI papers with cited sources
 
 A retrieval-augmented generation (RAG) assistant that answers **Turkish** questions about 18
-open-access AI papers (in English). Every claim cites the **paper, page and section** it came
-from, and the citations are checked against the retrieved text. If the answer is not in the
-papers, it says so: "Dokümanda bulamadım."
+open-access AI papers (in English). The model is instructed to cite the **paper, page and
+section** after every claim, and every cited label is checked against the chunks that were
+actually retrieved (a label that was not in the context is flagged). If the answer is not in
+the papers, it says so: "Dokümanda bulamadım."
 
 The focus is on retrieval and evaluation rather than model size: a small local model
 (Qwen3 4B Instruct, via Ollama on a laptop) with hybrid search, query translation and a
-measured evaluation set. Every number below comes from a recorded run in
-[`docs/benchmarks/`](docs/benchmarks/); the reasoning behind each choice is in
-[`docs/DECISIONS.md`](docs/DECISIONS.md) (in Turkish).
+measured evaluation set. Every number below comes from a real run: result files in
+[`docs/benchmarks/`](docs/benchmarks/), except one-off diagnostic probes, whose numbers are
+recorded in [`docs/DECISIONS.md`](docs/DECISIONS.md) (in Turkish) with the reasoning
+behind each choice.
 
 ![Web UI: a Turkish question answered with a cited source; each source opens the chunk given to the model and the PDF at that page](docs/images/ui.png)
 
@@ -96,7 +98,7 @@ below; judge: Gemma 3 12B, local):
 | Answer relevancy | 0.877 | — (not measured) |
 | Latency per question, median (translation + search + answer) | 10.1 s | 9.9 s |
 
-The judge agreed with hand labels on 37 of 41 answers ([D40](docs/DECISIONS.md)).
+The judge agreed with hand labels on 37 of 41 answers (the Dense TR + BM25 EN run, [D40](docs/DECISIONS.md)).
 
 **Small vs. larger model** (same retrieval and the same 5 chunks for both, translation fixed to
 Qwen3 4B; judge Gemma 3 12B; [D48](docs/DECISIONS.md)):
@@ -118,7 +120,7 @@ not measured.
 
 **Where do the errors come from?** An oracle run puts the chunks holding each question's
 evidence quotes first in the context (filled up to 5 with the normal results), so only
-"is the evidence there" changes (`uv run python -m eval.run --answers --oracle`; [D51](docs/DECISIONS.md)):
+"is the evidence there" changes (`ANSWER_FLOW=chain uv run python -m eval.run --answers --oracle`; [D51](docs/DECISIONS.md)):
 
 | Qwen3 4B Instruct | Real retrieval | Evidence guaranteed (oracle) |
 |---|---|---|
@@ -157,7 +159,7 @@ second try and were still refused. Single run, one judge.
 | Cross-encoder reranker, re-measured on 41 questions | evidence recall@5 0.593 → 0.589 / 0.598 | [D52](docs/DECISIONS.md) |
 | Prompt allowing arithmetic, narrower refusal rule | 29/41 → 29/41, 1 invented label | [D53](docs/DECISIONS.md) |
 | More weight for BM25 in RRF (×1.5, ×2, ×3) | evidence recall@5 0.593 → 0.520 / 0.520 / 0.480 | [D54](docs/DECISIONS.md) |
-| Per-paper search for comparisons, with a perfect (oracle) router | evidence recall@5 0.417 → 0.375; LLM-written sub-queries 0.292 | [D55](docs/DECISIONS.md) |
+| Per-paper search for comparisons, with a perfect (oracle) router | evidence recall@5 0.417 → 0.375; LLM-written sub-queries 0.292 (one-off probe, 8 questions) | [D55](docs/DECISIONS.md) |
 
 The last row is why the graph has no router: its upper bound, measured before building it,
 was below the baseline.
@@ -191,9 +193,9 @@ was below the baseline.
 
 | Area | Tools |
 |---|---|
-| Language / API | Python 3.12, FastAPI, Pydantic |
+| Language / API | Python 3.11+ (developed on 3.12), FastAPI, Pydantic |
 | LLM orchestration | LangChain (chains, retrievers), LangGraph (answer flow with a retry on refusal) |
-| LLM serving | Any OpenAI-compatible API: Ollama (local), vLLM (GPU), commercial APIs (optional) |
+| LLM serving | Any OpenAI-compatible API, set in `.env`. Used and measured: Ollama (local). vLLM and commercial APIs need no code change but were not run |
 | Retrieval | Qdrant, BM25, Hugging Face `sentence-transformers` (embeddings, reranker) |
 | Evaluation | RAGAS + custom Recall@k / MRR |
 | Observability | Langfuse |
@@ -242,7 +244,7 @@ uv run python -m app.ask "Ragas bir RAG sistemini hangi boyutlarda değerlendiri
 
 Fast-eval results are saved to `docs/benchmarks/fast_eval/` with the model, hardware and git commit.
 
-The model server is configured only through environment variables (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`). To switch to vLLM or another provider, edit `.env`; no code changes are needed.
+The model server is configured only through environment variables (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`). Any OpenAI-compatible server can be used by editing `.env`, without code changes; only Ollama was used in this project.
 
 ## HTTP API
 
@@ -254,11 +256,11 @@ uv run uvicorn app.api:app --port 8000   # Qdrant and the LLM server must be run
   refusal), the English query, the cited sources (label, paper, pages, section, text), any
   cited label that was not in the context, and `attempts` (2 when the answer came from the
   second try with more chunks).
+- `GET /health` checks the vector index (`{"status": "ok", "chunks": 1676}`).
+- Interactive documentation: http://localhost:8000/docs
 
 The answer flow is set by `ANSWER_FLOW`: `graph` (default, one more try on refusal) or
 `chain` (one answer). The same setting drives the CLI and the answer eval.
-- `GET /health` checks the vector index (`{"status": "ok", "chunks": 1676}`).
-- Interactive documentation: http://localhost:8000/docs
 
 ```bash
 curl -s -X POST localhost:8000/ask -H 'Content-Type: application/json' \
@@ -273,7 +275,8 @@ uv run --group ui streamlit run ui/app.py       # 2. the page: http://localhost:
 ```
 
 Ask in Turkish; the answer comes with a badge (cited answer / partial / not found), a
-warning for any cited label that was not in the context, and the sources: each one opens
+warning for any cited label that was not in the context, a note when the answer came from
+the second try, and the sources: each one opens
 the chunk given to the model and links to the paper's PDF at the cited page. The page is a
 thin client of the API (`API_URL`, default `http://localhost:8000`) and loads no model.
 
@@ -344,12 +347,15 @@ docker compose -f infra/docker-compose.yml up -d --build   # Qdrant + API + UI
 The index must exist (`uv run python -m ingest.index`, see Quickstart); `data/` is mounted
 read-only into the API container, and the embedding model is downloaded once into a volume.
 
-| Profile | What it adds | When |
-|---|---|---|
-| _(none)_ | Qdrant, API, UI | default; LLM on the host (`host.docker.internal`) |
-| `dev` | Ollama in a container | Linux / Windows: `DOCKER_LLM_BASE_URL=http://ollama:11434/v1 ... --profile dev up -d` |
-| `gpu` | vLLM on an NVIDIA GPU | Linux / WSL 2: `DOCKER_LLM_BASE_URL=http://vllm:8000/v1 LLM_MODEL=<model> ... --profile gpu up -d` |
-| `obs` | Langfuse | `infra/docker-compose.obs.yml` (see Tracing) |
+| Profile | What it adds | When | Tested |
+|---|---|---|---|
+| _(none)_ | Qdrant, API, UI | default; LLM on the host (`host.docker.internal`) | yes (Mac) |
+| `dev` | Ollama in a container | Linux / Windows: `DOCKER_LLM_BASE_URL=http://ollama:11434/v1 ... --profile dev up -d` | no |
+| `gpu` | vLLM on an NVIDIA GPU | Linux / WSL 2: `DOCKER_LLM_BASE_URL=http://vllm:8000/v1 LLM_MODEL=<model> ... --profile gpu up -d` | no |
+| `obs` | Langfuse | `infra/docker-compose.obs.yml` (see Tracing) | yes (Mac) |
+
+The `dev` and `gpu` profiles are written for machines this project was not run on; image
+tags and architectures were checked, the services themselves were not started.
 
 Stop: `docker compose -f infra/docker-compose.yml down`. If Langfuse is running too, this
 prints "Network infra_default Resource is still in use" (both files share the `infra`
