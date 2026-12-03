@@ -1,6 +1,6 @@
 # PLAN — Kaynaklı Makale Asistanı (RAG)
 
-Bu dosya projenin aşama aşama yol haritası ve güncel durumu. Kurallar ve teknoloji seçimleri için: `CLAUDE.md`. Kararların gerekçesi ve ölçümleri: `docs/DECISIONS.md` (D1, D2, …).
+Bu dosya projenin aşama aşama yol haritası ve güncel durumu. Kurallar ve teknoloji seçimleri için: `CLAUDE.md`. Kararların gerekçesi ve ölçümleri: `docs/DECISIONS.tr.md` (D1, D2, …).
 
 Her aşamada şu başlıklar var:
 - **Hedef:** Bu aşama neden var?

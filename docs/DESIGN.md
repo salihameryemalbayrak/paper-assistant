@@ -1,7 +1,8 @@
 # Design summary
 
 This is a short English summary of the main design decisions. The full log, with every
-measurement, alternative and dead end, is [`DECISIONS.md`](DECISIONS.md) (in Turkish);
+measurement, alternative and dead end, is [`DECISIONS.md`](DECISIONS.md) (Turkish
+original: [`DECISIONS.tr.md`](DECISIONS.tr.md));
 each section below links to the entries it summarizes (D1, D2, …). Hardware for all
 measurements: MacBook Air M4 (16 GB), Ollama; the numbers come from single runs.
 

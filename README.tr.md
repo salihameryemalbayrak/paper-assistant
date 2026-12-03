@@ -12,7 +12,7 @@ Odak model büyüklüğünde değil, arama ve değerlendirmede: küçük bir yer
 Instruct, dizüstü bilgisayarda Ollama ile), hibrit arama, sorgu çevirisi ve ölçülmüş bir
 değerlendirme seti. Aşağıdaki her sayı gerçek bir çalıştırmadan geliyor: sonuç dosyaları
 [`docs/benchmarks/`](docs/benchmarks/) altında. Tek seferlik teşhis denemelerinin sayıları
-ise her seçimin gerekçesiyle birlikte [`docs/DECISIONS.md`](docs/DECISIONS.md) dosyasında.
+ise her seçimin gerekçesiyle birlikte [`docs/DECISIONS.tr.md`](docs/DECISIONS.tr.md) dosyasında.
 Tasarım kararlarının İngilizce özeti: [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ![Web arayüzü: kaynaklı cevaplanmış bir Türkçe soru; her kaynak, modele verilen metin parçasını ve PDF'i ilgili sayfada açıyor](docs/images/ui.png)
@@ -66,11 +66,11 @@ karşılaştırması ve 8 "makalelerde yok" sorusu. Her soru ifade biçimine gö
 makalenin kendi terimleriyle (`term`), başka kelimelerle (`paraphrase`) ya da hesap veya
 birleştirme gerektiren (`inference`). 20 soru elle kontrol edildi. 29 sorunun taslağını bir LLM
 yazdı; bunlar, kaynak sayfalardan alınmış birebir kanıt alıntılarıyla otomatik olarak doğrulandı
-([D35](docs/DECISIONS.md)). Ortam: 18 makale, 1.676 chunk, MacBook Air M4 (16 GB).
+([D35](docs/DECISIONS.tr.md)). Ortam: 18 makale, 1.676 chunk, MacBook Air M4 (16 GB).
 
 **Arama** (41 cevaplanabilir soru, hepsinin kanıt alıntısı var; multilingual-e5-small, kol
 başına 20 sonuç; 2026-12-03'teki tablo chunking değişikliğinden sonra 1.676 chunk,
-[D57](docs/DECISIONS.md)):
+[D57](docs/DECISIONS.tr.md)):
 
 | Retriever | Recall@5 (sayfa) | Recall@10 | MRR | Evidence recall@5 (chunk) | R@5 `term` | R@5 `paraphrase` | R@5 `inference` |
 |---|---|---|---|---|---|---|---|
@@ -83,13 +83,13 @@ Sayfa düzeyindeki recall, doğru sayfadan herhangi bir chunk geldiğinde isabet
 recall ise cevabın ihtiyaç duyduğu cümlenin ya da tablo satırının gerçekten modele ulaşıp
 ulaşmadığını ölçer. 2026-12-02'ye kadar yalnızca LLM'in taslağını yazdığı 25 sorunun kanıt
 alıntısı vardı (varsayılan: 0,707). Elle kontrol edilen 16 soruya da alıntı eklendi; bunlar
-chunk düzeyinde daha zor ([D51](docs/DECISIONS.md)). Bölünen tablolar eskiden tam altyazıyı ve
+chunk düzeyinde daha zor ([D51](docs/DECISIONS.tr.md)). Bölünen tablolar eskiden tam altyazıyı ve
 başlık satırını her parçada tekrarlıyordu ve her parçaya tek satır sığıyordu (Self-RAG'ın
 Tablo 2'si birbirinin neredeyse aynısı 22 chunk'a dönüşmüştü). Parçalarda yalnızca altyazının
 başlığını tekrarlamak, varsayılanın evidence recall@5'ini 0,593'ten 0,642'ye çıkardı (tablolar
 0,65 → 0,75). Aşağıdaki cevap tabloları bu değişiklikten önce (1.734 chunk) ölçüldü.
 Değişiklikten sonra varsayılan graf hakeme göre 33/41 aldı; ama yeni "doğru" cevapta bir sayı
-yanlış, yani elle okumaya göre sonuç değişmedi ([D57](docs/DECISIONS.md)).
+yanlış, yani elle okumaya göre sonuç değişmedi ([D57](docs/DECISIONS.tr.md)).
 
 **Cevaplar** (Qwen3 4B Instruct, 5 chunk'tan tek cevap, yani aşağıdaki ikinci deneme olmadan
 zincir; hakem: Gemma 3 12B, yerel):
@@ -104,10 +104,10 @@ zincir; hakem: Gemma 3 12B, yerel):
 | Soru başına gecikme, ortanca (çeviri + arama + cevap) | 10,1 sn | 9,9 sn |
 
 Hakem, 41 cevabın 37'sinde elle verilen etiketlerle aynı kararı verdi (Dense TR + BM25 EN
-koşusu, [D40](docs/DECISIONS.md)).
+koşusu, [D40](docs/DECISIONS.tr.md)).
 
 **Küçük ve büyük model** (ikisinde de aynı arama ve aynı 5 chunk, çeviri Qwen3 4B'de sabit;
-hakem Gemma 3 12B; [D48](docs/DECISIONS.md)):
+hakem Gemma 3 12B; [D48](docs/DECISIONS.tr.md)):
 
 | | Qwen3 4B Instruct | Qwen2.5 14B Instruct |
 |---|---|---|
@@ -127,7 +127,7 @@ API ölçülmedi.
 **Hatalar nereden geliyor?** Oracle koşusunda her sorunun kanıt alıntılarını içeren chunk'lar
 bağlamın başına konuyor (kalan yer normal sonuçlarla 5'e tamamlanıyor). Böylece yalnızca
 "kanıt bağlamda mı" değişkeni değişiyor
-(`ANSWER_FLOW=chain uv run python -m eval.run --answers --oracle`; [D51](docs/DECISIONS.md)):
+(`ANSWER_FLOW=chain uv run python -m eval.run --answers --oracle`; [D51](docs/DECISIONS.tr.md)):
 
 | Qwen3 4B Instruct | Gerçek arama | Kanıt garantili (oracle) |
 |---|---|---|
@@ -143,7 +143,7 @@ büyük bir modelden daha fazla kazandırıyor. Kalan model hatalarının çoğu
 
 **Ret gelince bir kez daha dene (LangGraph, varsayılan):** Arama, prompt ve model aynı;
 yalnızca reddedilen sorular 10 chunk'la ikinci bir cevap alıyor
-(`ANSWER_FLOW=graph`; [D56](docs/DECISIONS.md)):
+(`ANSWER_FLOW=graph`; [D56](docs/DECISIONS.tr.md)):
 
 | Qwen3 4B Instruct | Tek cevap, 5 chunk (zincir) | **Ret gelince tekrar (graf)** |
 |---|---|---|
@@ -163,42 +163,42 @@ hepsi ikinci denemeye girdi ve yine reddedildi. Tek koşu, tek hakem.
 
 | Fikir | Sonuç | |
 |---|---|---|
-| Her soruya 8 chunk | 30/41'e karşı 29/41 (gürültü payında), 2 uydurma etiket, +%15 gecikme | [D52](docs/DECISIONS.md) |
-| Cross-encoder reranker, 41 soruyla yeniden ölçüldü | evidence recall@5 0,593 → 0,589 / 0,598 | [D52](docs/DECISIONS.md) |
-| Hesap yapmaya izin veren, ret kuralını daraltan prompt | 29/41 → 29/41, 1 uydurma etiket | [D53](docs/DECISIONS.md) |
-| RRF'de BM25'e daha fazla ağırlık (×1,5, ×2, ×3) | evidence recall@5 0,593 → 0,520 / 0,520 / 0,480 | [D54](docs/DECISIONS.md) |
-| Karşılaştırmalarda makale başına arama, kusursuz (oracle) router ile | evidence recall@5 0,417 → 0,375; LLM'in yazdığı alt sorgular 0,292 (tek seferlik deneme, 8 soru) | [D55](docs/DECISIONS.md) |
+| Her soruya 8 chunk | 30/41'e karşı 29/41 (gürültü payında), 2 uydurma etiket, +%15 gecikme | [D52](docs/DECISIONS.tr.md) |
+| Cross-encoder reranker, 41 soruyla yeniden ölçüldü | evidence recall@5 0,593 → 0,589 / 0,598 | [D52](docs/DECISIONS.tr.md) |
+| Hesap yapmaya izin veren, ret kuralını daraltan prompt | 29/41 → 29/41, 1 uydurma etiket | [D53](docs/DECISIONS.tr.md) |
+| RRF'de BM25'e daha fazla ağırlık (×1,5, ×2, ×3) | evidence recall@5 0,593 → 0,520 / 0,520 / 0,480 | [D54](docs/DECISIONS.tr.md) |
+| Karşılaştırmalarda makale başına arama, kusursuz (oracle) router ile | evidence recall@5 0,417 → 0,375; LLM'in yazdığı alt sorgular 0,292 (tek seferlik deneme, 8 soru) | [D55](docs/DECISIONS.tr.md) |
 
 Son satır, grafta neden router olmadığını açıklıyor: router kurulmadan önce ölçülen üst
 sınırı bile baseline'ın altında kaldı.
 
 **Bulgular**
 - **BM25'i çalıştıran sorgu çevirisi:** İngilizce makaleler üzerindeki Türkçe sorularda
-  çeviri MRR'yi 0,485'ten 0,646'ya çıkardı (erken bir 20 soruluk koşu, [D32](docs/DECISIONS.md)).
+  çeviri MRR'yi 0,485'ten 0,646'ya çıkardı (erken bir 20 soruluk koşu, [D32](docs/DECISIONS.tr.md)).
 - **Sayfa düzeyindeki recall iyimser:** Tablolar satır gruplarına bölünüyor; doğru sayfa,
-  gereken satır olmadan da gelebilir ([D36](docs/DECISIONS.md), [D37](docs/DECISIONS.md)).
+  gereken satır olmadan da gelebilir ([D36](docs/DECISIONS.tr.md), [D37](docs/DECISIONS.tr.md)).
 - **Daha iyi arama her zaman daha iyi cevap demek değil:** Bir cross-encoder reranker MRR'yi
   yükseltti ama doğru cevap sayısını artırmadı; bu yüzden varsayılan olarak kapalı
-  ([D33](docs/DECISIONS.md)).
+  ([D33](docs/DECISIONS.tr.md)).
 - **Faithfulness doğruluk demek değil:** Yanlış tablo satırını okuyan bir cevap bağlama
   tamamen sadık olabilir ve yine de yanlıştır; beklenen cevapla karşılaştıran bir puan bunu
-  yakalıyor ([D39](docs/DECISIONS.md), [D40](docs/DECISIONS.md)).
+  yakalıyor ([D39](docs/DECISIONS.tr.md), [D40](docs/DECISIONS.tr.md)).
 - **Eval seti büyüdükçe kararlar yeniden ölçüldü:** 20 soru ve 5 makaleyle elenen bir
-  retriever, 49 soru ve 18 makaleyle varsayılan oldu ([D46](docs/DECISIONS.md)).
+  retriever, 49 soru ve 18 makaleyle varsayılan oldu ([D46](docs/DECISIONS.tr.md)).
 - **Adların yazılışına karşı dayanıklı:** Bütün sorular küçük harfle yazıldığında ("qlora",
   "ares"), evidence recall@5 (o sırada kanıt alıntısı olan 25 soruda) 0,707'den 0,493'e düştü;
   bunun başlıca nedeni çevirmenin adları tanıyamamasıydı. Adların olağan yazılışını
   derlemden çıkarılmış bir sözlükle geri getirmek (truecasing) değeri yeniden 0,707'ye çıkarıyor
-  ([D47](docs/DECISIONS.md); `uv run python -m eval.robustness`).
+  ([D47](docs/DECISIONS.tr.md); `uv run python -m eval.robustness`).
 - **4B modelin sınırı talimat değil, ifade:** Bir şeyi makaleden farklı adlandıran sorular
   (`mE5small` yerine "en küçük model") tablo bağlamdayken bile reddediliyor. Daha açık bir
-  prompt işe yaramadı; 14B model bu soruları cevaplıyor ([D53](docs/DECISIONS.md)).
+  prompt işe yaramadı; 14B model bu soruları cevaplıyor ([D53](docs/DECISIONS.tr.md)).
 - **Kalan başlıca zayıflık:** Doğru satırlar bağlamda olsa bile 4B modelle tablo okumak.
   14B model bunun çoğunu çözüyor (tablolar 3/10 → 8/10), ama bu dizüstüne iyi sığmıyor
-  ([D38](docs/DECISIONS.md), [D48](docs/DECISIONS.md)).
+  ([D38](docs/DECISIONS.tr.md), [D48](docs/DECISIONS.tr.md)).
 - **Ölçümler sakin bir makinede yapılmalı:** Docker Desktop, hiç konteyner çalışmasa bile
   ayırdığı 8 GB'ı tutuyor; açıkken model süreleri takas (swap) yüzünden bozuluyordu. Hız
-  ölçümleri artık takas etkinliğini de kaydediyor ([D48](docs/DECISIONS.md)).
+  ölçümleri artık takas etkinliğini de kaydediyor ([D48](docs/DECISIONS.tr.md)).
 
 ## Teknolojiler
 
@@ -414,7 +414,7 @@ eval/       # eval set, metrics, fast / answer / full (RAGAS) evals, evidence ch
 ui/         # Streamlit page (a client of the API)
 infra/      # Dockerfile, docker-compose (Qdrant, API, UI; dev/gpu profiles; Langfuse)
 data/       # SOURCES.md with attribution; PDFs, chunks and indexes stay local
-docs/       # DESIGN.md (design summary), DECISIONS.md (full decision log, in Turkish), benchmarks/, images/
+docs/       # DESIGN.md (design summary), DECISIONS.md / DECISIONS.tr.md (decision log, EN / TR), benchmarks/, images/
 tests/      # pytest suite (runs in CI with fakes: no LLM, no Qdrant)
 .github/    # CI: lint + tests, fast eval with a quality gate, Docker builds (amd64)
 ```
@@ -425,4 +425,4 @@ Kod [MIT Lisansı](LICENSE) ile paylaşılıyor. Makaleler bu lisansa dahil değ
 lisansları olan CC BY 4.0 geçerli. Yalnızca CC BY 4.0 lisanslı makaleler kullanılıyor. Yazarlar, bağlantılar ve yapılan
 değişiklikler [`data/SOURCES.md`](data/SOURCES.md) dosyasında listeleniyor. Ham PDF'ler ve
 indeksler bu repoda saklanmıyor; onları indirip işleyen betikler paylaşılıyor. CI, chunk
-dosyasını bir GitHub Release dosyasından alıyor ([D42](docs/DECISIONS.md)).
+dosyasını bir GitHub Release dosyasından alıyor ([D42](docs/DECISIONS.tr.md)).

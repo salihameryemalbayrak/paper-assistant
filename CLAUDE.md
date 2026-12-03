@@ -113,7 +113,7 @@ Kod yalnızca OpenAI uyumlu bir API'ye konuşur. Model sunucusu ortam değişken
 Kodun tamamını sen yazarsın. Ben kodu okuyup anlayacağım, sorular soracağım ve gerekirse müdahale edeceğim. Amaç yetkinlik kazanmak ve projeyi derinlemesine anlatabilmek, bu yüzden:
 - Her aşamada ne yaptığını ve neden öyle yaptığını açıkla (özellikle chunking, hibrit arama, reranking, eval metrikleri, LangGraph akışı). Açıklamalar yeterince detaylı olsun; LangChain/LangGraph'ı daha önce kullanmadım.
 - Hazır bir LangChain bileşeni kullandığında (ör. hibrit retriever, reranker sarmalayıcı) içeride ne yaptığını da açıkla (ör. RRF formülü, cross-encoder mantığı). "Kütüphane yapıyor" cevabı yetmez.
-- Önemli tasarım tercihlerinde alternatifleri ve gerekçeyi kısaca belirt ve `docs/DECISIONS.md` dosyasına "neden bu seçim" notu olarak ekle. Bu dosya benim çalışma notum olacak.
+- Önemli tasarım tercihlerinde alternatifleri ve gerekçeyi kısaca belirt ve `docs/DECISIONS.tr.md` dosyasına "neden bu seçim" notu olarak ekle. Bu dosya benim çalışma notum olacak.
 - Hata çıktığında düzeltmeden önce nedenini anlat.
 - Her aşama sonunda beni 2–3 kısa soruyla yokla (akış nasıl çalışıyor, bir parametre değişirse ne olur). Cevaplarım yanlışsa düzelt.
 - Ben "bunu açıkla" veya "bunu ben yazayım" dersem o bölümde buna uy.
@@ -129,8 +129,9 @@ Kodun tamamını sen yazarsın. Ben kodu okuyup anlayacağım, sorular soracağ�
 - Veriyi sessizce bozabilecek her adım (token sınırı aşımı, tanınmayan kaynak etiketi, boş sonuç) bir sayaç yazdırır ya da test edilir. Örnek: `ingest/index.py` sınırı aşan chunk sayısını yazdırır (DECISIONS D24).
 - **Dil kuralı:**
   - İngilizce: README, kod, kod yorumları, commit mesajları.
-  - Türkçe: `docs/DECISIONS.md` ve `PLAN.md`.
+  - Türkçe: `docs/DECISIONS.tr.md` ve `PLAN.md`.
   - `README.tr.md`: `README.md`'nin Türkçe karşılığı. README değişince aynı commit'te o da güncellenir; yeni iddia eklenmez, yalnızca çeviri.
+  - `docs/DECISIONS.md`: `docs/DECISIONS.tr.md`'nin İngilizce çevirisi. Yeni karar ya da değişiklik aynı commit'te ona da çevrilir; ayrışırsa Türkçe asıldır.
 
 ## Repo yapısı
 ```
@@ -141,7 +142,7 @@ ui/             # Streamlit arayüz
 infra/          # Dockerfile, docker-compose.yml (dev/gpu/obs profilleri)
 .github/        # GitHub Actions iş akışları
 data/           # SOURCES.md (veri git'e girmez)
-docs/           # DESIGN.md, DECISIONS.md, benchmark sonuçları, görseller
+docs/           # DESIGN.md, DECISIONS.md (EN), DECISIONS.tr.md (TR), benchmark sonuçları, görseller
 tests/          # pytest
 ```
 

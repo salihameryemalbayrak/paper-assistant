@@ -1,1291 +1,1298 @@
-# Tasarım kararları
+# Design decisions
 
-Her karar için:
-- **Karar:** ne seçtik
-- **Alternatifler:** neleri düşündük
-- **Neden:** neden bu seçim
-- **Özet:** tek cümlelik özet
+**English** · [Türkçe](DECISIONS.tr.md)
 
-Ölçüme dayanan kararlarda sayı, donanım ve model adı birlikte yazılır.
+This is the English translation of [`DECISIONS.tr.md`](DECISIONS.tr.md), the project's decision log.
+The numbers (D1, D2, …), tables and measurements are the same in both files; if they ever
+differ, the Turkish file is the original. A shorter overview is in [`DESIGN.md`](DESIGN.md).
+Question ids (q01–q49) refer to `eval/dataset.jsonl`; the questions themselves are in Turkish.
+
+For each decision:
+- **Decision:** what we chose
+- **Alternatives:** what we considered
+- **Why:** why this choice
+- **Summary:** a one-sentence summary
+
+For decisions based on measurements, the numbers are given together with the hardware and the model name.
 
 ---
 
-## Aşama 0 — İskelet
+## Phase 0 — Skeleton
 
-### D1. Orkestrasyon: LangChain (LlamaIndex değil, çerçevesiz değil)
-- **Karar:** LLM çağrıları, prompt şablonları ve retriever'lar için LangChain. Agentic akış için ileride LangGraph.
-- **Alternatifler:**
-  - **LlamaIndex:** RAG'e odaklı, indeksleme hattının çoğunu hazır veriyor.
-  - **Çerçevesiz:** `openai` SDK + kendi kodum.
-- **Neden:**
-  - LangChain ve LangGraph en yaygın kullanılan LLM çerçeveleri.
-  - LangGraph agentic akış için standart hale geldi ve LangChain ile doğal çalışıyor.
-  - LlamaIndex aynı işi yapıyor; ikisini birden kullanmak "neden ikisi?" sorusunu doğurur.
-  - Çerçevesiz yazmak daha öğretici olurdu ama yaygın bir çerçeveyle deneyim eksik kalırdı. Öğretici yanı korumak için kural şu: hazır bir bileşen kullandığımızda (ör. RRF yapan retriever) içeride ne yaptığını da açıklıyoruz.
-- **Özet:** "LangChain'i ekosistemi ve LangGraph ile uyumu için seçtim; ama hazır bileşenlerin içini de biliyorum, örneğin hibrit aramada RRF'yi elle doğruladım."
+### D1. Orchestration: LangChain (not LlamaIndex, not framework-free)
+- **Decision:** LangChain for LLM calls, prompt templates and retrievers. LangGraph later for the agentic flow.
+- **Alternatives:**
+  - **LlamaIndex:** focused on RAG, provides most of the indexing pipeline ready-made.
+  - **Framework-free:** the `openai` SDK + my own code.
+- **Why:**
+  - LangChain and LangGraph are the most widely used LLM frameworks.
+  - LangGraph has become the standard for agentic flows and works naturally with LangChain.
+  - LlamaIndex does the same job; using both would raise the question "why both?".
+  - Writing without a framework would be more instructive, but experience with a widely used framework would be missing. To keep the learning side, the rule is: whenever we use a ready-made component (e.g. a retriever that does RRF), we also explain what it does inside.
+- **Summary:** "I chose LangChain for its ecosystem and its fit with LangGraph, but I know what the ready-made components do inside; for example, I verified RRF in the hybrid search by hand."
 
-### D2. Model sunucusu: OpenAI uyumlu API soyutlaması
-- **Karar:** Kod yalnızca OpenAI API biçimini konuşur (`ChatOpenAI`). Adres, model ve anahtar ortam değişkenlerinden gelir (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`).
-- **Alternatifler:**
-  - Her sağlayıcı için ayrı istemci (Ollama'nın kendi kütüphanesi, vLLM'in kendi kütüphanesi…).
-  - LangChain'in sağlayıcıya özel sınıfları (ör. `ChatOllama`).
-- **Neden:**
-  - Ollama, vLLM ve çoğu ticari sağlayıcı OpenAI uyumlu bir uç nokta (`/v1/chat/completions`) sunuyor.
-  - Tek istemciyle Mac'te Ollama, GPU'da vLLM ve karşılaştırma için ticari API kullanılabiliyor; **kod değişmeden**, yalnızca `.env` değişerek.
-  - Model karşılaştırması (Aşama 9) adil olur: aynı kod, sadece farklı model.
-- **Özet:** "Model sunucusunu bir ortam değişkeni haline getirdim; aynı kod Ollama'da, vLLM'de ve ticari API'de çalışıyor, bu yüzden model karşılaştırması tek değişkenli bir deney."
+### D2. Model server: an OpenAI-compatible API abstraction
+- **Decision:** The code speaks only the OpenAI API format (`ChatOpenAI`). The address, model and key come from environment variables (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`).
+- **Alternatives:**
+  - A separate client for each provider (Ollama's own library, vLLM's own library, …).
+  - LangChain's provider-specific classes (e.g. `ChatOllama`).
+- **Why:**
+  - Ollama, vLLM and most commercial providers offer an OpenAI-compatible endpoint (`/v1/chat/completions`).
+  - With one client, Ollama on a Mac, vLLM on a GPU and a commercial API for comparison can all be used **without code changes**, only by changing `.env`.
+  - The model comparison (Phase 9) is fair: same code, only a different model.
+- **Summary:** "I made the model server an environment variable; the same code runs on Ollama, vLLM and a commercial API, so a model comparison is a single-variable experiment."
 
-### D3. Paket yönetimi: `uv` + `pyproject.toml` + `uv.lock`
-- **Karar:** Bağımlılıklar `pyproject.toml`'da, tam sürümler `uv.lock`'ta. Kurulum `uv sync` ile.
-- **Alternatifler:** `pip` + `requirements.txt`, Poetry, conda.
-- **Neden:**
-  - `pyproject.toml` bugün Python'un standart proje dosyası.
-  - `uv.lock` bağımlılıkların bağımlılıklarını da sabitliyor. Mac, Windows ve CI'da birebir aynı ortam kuruluyor.
-  - `uv` çok hızlı ve Python sürümünü de kendisi yönetiyor.
-  - Hızlı değişen LangChain gibi kütüphanelerde sürüm sabitlemek özellikle önemli.
-- **Özet:** "Bağımlılıkları uv ile kilitledim; CI ve diğer makinelerde aynı ortam kuruluyor, 'bende çalışıyordu' sorunu olmuyor."
+### D3. Package management: `uv` + `pyproject.toml` + `uv.lock`
+- **Decision:** Dependencies in `pyproject.toml`, exact versions in `uv.lock`. Installation with `uv sync`.
+- **Alternatives:** `pip` + `requirements.txt`, Poetry, conda.
+- **Why:**
+  - `pyproject.toml` is today's standard Python project file.
+  - `uv.lock` also pins the dependencies' dependencies. Exactly the same environment is installed on Mac, Windows and CI.
+  - `uv` is very fast and manages the Python version itself.
+  - Pinning versions matters especially for fast-changing libraries such as LangChain.
+- **Summary:** "I locked the dependencies with uv; CI and other machines get the same environment, so there is no 'it worked on my machine' problem."
 
 ### D4. Python 3.12
-- **Karar:** `.python-version` = 3.12 (makinede 3.14 kurulu olmasına rağmen).
-- **Neden:** PyTorch, PDF ayrıştırıcılar ve OCR gibi ağır kütüphaneler en yeni Python sürümüne genellikle gecikmeli destek veriyor. 3.12 hem modern hem geniş destekli. `uv`, 3.12'yi sistem Python'una dokunmadan ayrıca kuruyor.
+- **Decision:** `.python-version` = 3.12 (even though 3.14 is installed on the machine).
+- **Why:** Heavy libraries such as PyTorch, PDF parsers and OCR usually support the newest Python version late. 3.12 is both modern and widely supported. `uv` installs 3.12 separately without touching the system Python.
 
-### D5. Ayarlar: `pydantic-settings`
-- **Karar:** Tüm ayarlar tek bir `Settings` sınıfında (`app/config.py`), ortam değişkenlerinden ve `.env`'den okunuyor.
-- **Alternatifler:** Kodun içinde `os.environ[...]` dağınık kullanımı.
-- **Neden:**
-  - Tip kontrolü yapılıyor: yanlış değer, program açılırken anlaşılır bir hatayla yakalanıyor.
-  - Zorunlu ayar eksikse program hemen duruyor.
-  - API anahtarı `SecretStr` olduğu için loglara sızmıyor.
-  - Tüm ayarlar tek yerde.
+### D5. Settings: `pydantic-settings`
+- **Decision:** All settings in one `Settings` class (`app/config.py`), read from environment variables and `.env`.
+- **Alternatives:** Scattered `os.environ[...]` calls in the code.
+- **Why:**
+  - Types are checked: a wrong value is caught with a clear error when the program starts.
+  - If a required setting is missing, the program stops immediately.
+  - The API key is a `SecretStr`, so it does not leak into logs.
+  - All settings are in one place.
 
-### D6. Metin normalizasyonu: NFC (NFKC değil) + Türkçe küçük harf
-- **Karar:** `normalize_text()` NFC uygular ve PDF artıklarını (birleşik harfler, görünmez karakterler) elle düzeltir. `turkish_lower()` ise I→ı ve İ→i dönüşümlerini doğru yapar.
-- **Alternatif:** NFKC. Birleşik harfleri kendiliğinden açar.
-- **Neden:**
-  - NFKC, makalelerde anlam taşıyan karakterleri de değiştirir (`x²` → `x2`). NFC yalnızca aynı harfin farklı kodlanışlarını birleştirir (`s` + çengel → `ş`).
-  - Python'un `lower()` fonksiyonu dilden bağımsızdır: `"I".lower()` → `"i"` (Türkçede `"ı"` olmalı) ve `"İ".lower()` → `"i̇"` (iki karakter).
-- **Özet:** "PDF'ten gelen metinde aynı harf farklı byte'larla gelebiliyor; bunu NFC ile birleştirdim. NFKC'yi formülleri bozduğu için kullanmadım."
+### D6. Text normalization: NFC (not NFKC) + Turkish lowercasing
+- **Decision:** `normalize_text()` applies NFC and fixes PDF artifacts (ligatures, invisible characters) by hand. `turkish_lower()` converts I→ı and İ→i correctly.
+- **Alternative:** NFKC, which expands ligatures by itself.
+- **Why:**
+  - NFKC also changes characters that carry meaning in papers (`x²` → `x2`). NFC only merges different encodings of the same letter (`s` + cedilla → `ş`).
+  - Python's `lower()` is language-independent: `"I".lower()` → `"i"` (in Turkish it should be `"ı"`), and `"İ".lower()` → `"i̇"` (two characters).
+- **Summary:** "In text from PDFs the same letter can arrive as different bytes; I merged these with NFC. I did not use NFKC because it breaks formulas."
 
-### D7. Maliyet: varsayılan her şey ücretsiz
-- **Karar:** Proje hiçbir ücretli servis olmadan tamamlanabilir. Ticari API, kiralık GPU ve ücretli hakem model yalnızca isteğe bağlı.
-- **Neden:** Projenin herkes tarafından ücretsiz olarak yeniden üretilebilmesi. Bu tasarım ilkesiyle de uyumlu: küçük yerel model + iyi arama.
-
----
-
-## Aşama 1 — Veri
-
-### D8. Derlem konusu: RAG, arama ve LLM makaleleri
-- **Karar:** İlk 5 makale: Ragas, Self-RAG, M3-Embedding (bge-m3), E5, QLoRA.
-- **Neden:**
-  - Projenin kullandığı tekniklerin makaleleri. Eval sorularını yazarken içeriği öğrenmiş oluyorum.
-  - Yapıları farklı: kısa (Ragas, 8 sayfa) ve uzun (Self-RAG, 30 sayfa), tablo ağırlıklı (bge-m3, QLoRA), şekil ağırlıklı (Self-RAG).
-  - bge-m3 ile E5 aynı konuda: "iki makale karşılaştırma" soruları için doğal bir çift.
-- **Sınır:** *Attention Is All You Need*, BERT ve orijinal RAG makalesi arXiv'in varsayılan lisansında; kullanılamadı.
-
-### D9. Lisans: yalnızca CC BY / CC0, otomatik doğrulama
-- **Karar:** İndirme betiği her makalenin lisansını arXiv'in OAI-PMH arayüzünden tekrar kontrol ediyor; izin listesinde olmayanı indirmiyor.
-- **Alternatif:** Lisansı elle bakıp tabloya yazmak.
-- **Neden:**
-  - "Açık erişim" ile "açık lisans" aynı şey değil. arXiv'in varsayılan lisansı (`nonexclusive-distrib`) yeniden dağıtıma izin vermiyor.
-  - İnsan hatası olmasın diye lisans koddan doğrulanıyor.
-  - CC BY-SA ve CC BY-NC de dışarıda: SA, türev işin aynı lisansla paylaşılmasını; NC, ticari olmayan kullanımı şart koşuyor. Bu projede bu belirsizliği istemedim.
-  - 18 adaydan 9'u CC BY 4.0 çıktı.
-
-### D10. Sürüm sabitleme (arXiv `v2` gibi)
-- **Karar:** `SOURCES.md`'de her makale sürümüyle yazılı (`2309.15217v2`).
-- **Neden:** Eval seti "cevap sayfa 7'de" diyor. Yazarlar yeni bir sürüm yüklerse sayfalar kayar ve eval sessizce bozulur. `uv.lock` ile aynı fikir: tekrarlanabilirlik.
-
-### D11. İndirme için standart kütüphane (`urllib`)
-- **Karar:** Yeni bağımlılık eklenmedi.
-- **Neden:** `httpx` `.venv`'de var ama `langchain-openai`'ın dolaylı bağımlılığı olarak geldi. `pyproject.toml`'da yazmayan bir pakete gizlice bağımlı olmak, o paket kaldırıldığında kodu kırar. Basit bir GET isteği için standart kütüphane yeterli.
+### D7. Cost: everything free by default
+- **Decision:** The project can be completed without any paid service. A commercial API, a rented GPU and a paid judge model are optional only.
+- **Why:** So that anyone can reproduce the project for free. This also fits the design principle: a small local model + good search.
 
 ---
 
-## Aşama 2 — Eval seti
+## Phase 1 — Data
 
-### D12. Eval-first: soruları sistemden önce yazmak
-- **Karar:** 20 soru, arama sistemi yokken yazıldı ve PDF'lerle elle doğrulandı.
-- **Neden:** Sistem kurulduktan sonra soru yazılırsa, farkında olmadan sistemin iyi cevapladığı sorular seçilir. Önce "iyi"nin tanımı, sonra sistem.
+### D8. Corpus topic: papers on RAG, search and LLMs
+- **Decision:** The first 5 papers: Ragas, Self-RAG, M3-Embedding (bge-m3), E5, QLoRA.
+- **Why:**
+  - They are the papers of the techniques the project uses. Writing the eval questions, I learn their content.
+  - Their structures differ: short (Ragas, 8 pages) and long (Self-RAG, 30 pages), table-heavy (bge-m3, QLoRA), figure-heavy (Self-RAG).
+  - bge-m3 and E5 are on the same topic: a natural pair for "two-paper comparison" questions.
+- **Limit:** *Attention Is All You Need*, BERT and the original RAG paper are under arXiv's default license; they could not be used.
 
-### D13. Doğru sonucu (makale, sayfa) ile tanımlamak
-- **Karar:** Bir arama sonucu, beklenen makalenin beklenen sayfasından geliyorsa "isabet" sayılıyor. Chunk id'si kullanılmıyor.
-- **Alternatif:** "Doğru cevap chunk #142'de" gibi chunk düzeyinde etiket.
-- **Neden:** Chunk boyutunu defalarca değiştireceğiz. Chunk id'leri her seferinde değişir ve eval seti çöpe gider. Sayfa ise sabit (sürüm sabitlemesiyle birlikte, bkz. D10).
-- **Bilinen sınırlama:** Her bilgi için tek bir kaynak sayfa tutuluyor. Bilgi başka bir sayfada da geçiyorsa (ör. q06: s.1 ve s.2), sistem doğru bilgiyi bulsa bile "kaçırdı" sayılabilir. Ölçümlerde sorun olursa şemaya "bu sayfalardan herhangi biri yeterli" seçeneği eklenecek.
+### D9. License: only CC BY / CC0, checked automatically
+- **Decision:** The download script re-checks each paper's license through arXiv's OAI-PMH interface; it does not download papers that are not on the allow list.
+- **Alternative:** Looking up the license by hand and writing it into a table.
+- **Why:**
+  - "Open access" and "open license" are not the same. arXiv's default license (`nonexclusive-distrib`) does not allow redistribution.
+  - The license is checked in code so that there is no human error.
+  - CC BY-SA and CC BY-NC are excluded too: SA requires derivative work to be shared under the same license; NC requires non-commercial use. I did not want that uncertainty in this project.
+  - 9 of 18 candidates turned out to be CC BY 4.0.
 
-### D14. Metrikler: Recall@k ve MRR (elle yazıldı)
-- **Recall@k:** Beklenen kaynakların kaçı ilk k sonuçta? Karşılaştırma sorularında iki kaynak var; biri bulunduysa 0,5.
-- **MRR:** İlk doğru sonucun sırasının tersi (1., 1/2, 1/3 …), soruların ortalaması. Recall "buldu mu?" diye sorar, MRR "ne kadar yukarıda buldu?" diye. LLM'e yalnızca ilk birkaç sonuç gittiği için sıra önemli.
-- **Neden kütüphane yok:** Metriklerin tanımını tam olarak bilmek ve formülünü açıkça gösterebilmek için.
-- "Dokümanda yok" soruları bu metriklere girmiyor (bulunacak sayfa yok); Aşama 7'de "doğru reddetme oranı" ile ölçülecek.
+### D10. Version pinning (arXiv `v2` and the like)
+- **Decision:** Every paper is written with its version in `SOURCES.md` (`2309.15217v2`).
+- **Why:** The eval set says "the answer is on page 7". If the authors upload a new version, the pages shift and the eval breaks silently. Same idea as `uv.lock`: reproducibility.
 
-### D15. Soru türleri ve tuzak sorular
-- **Dağılım:** 6 tek sayfa, 4 tablo, 3 şekil, 3 karşılaştırma, 4 "dokümanda yok". Sonuçlar türe göre ayrı raporlanıyor ("tablo sorularında kötüyüz" gibi tespitler için).
-- **Tuzaklar:**
-  - q17'de makalede yakın ama farklı bir bilgi var (eğitim süresi var, maliyet yok).
-  - q20'de cevap modelin ezberinde var (bge-m3 vektör boyutu, model kartında) ama makalede yok. Ayrıca "1024" makalede başka bir anlamda (girdi uzunluğu) geçiyor.
-  - Sistem bu sorularda "Dokümanda bulamadım" demeli; doğru bir rakam bile söylese kaynaksız cevap hata sayılıyor.
-- **Ders:** "Dokümanda yok" kontrolünü ilk kez metin aramasıyla yaptım ve arama aracı "1024"ü sessizce kaçırdı. Elle doğrulama bu hatayı yakaladı. "Yok" iddiası, "var" iddiasından daha zor doğrulanıyor.
+### D11. The standard library (`urllib`) for downloading
+- **Decision:** No new dependency was added.
+- **Why:** `httpx` is in `.venv`, but it came as an indirect dependency of `langchain-openai`. Secretly depending on a package that is not listed in `pyproject.toml` breaks the code when that package is removed. The standard library is enough for a simple GET request.
 
 ---
 
-## Aşama 3 — Ingest
+## Phase 2 — Eval set
 
-### D16. PDF ayrıştırıcı: Docling (PyMuPDF değil)
-- **Karar:** Docling 2.152. Ölçüm: `docs/benchmarks/parser_comparison.md` (MacBook Air M4, 5 makale, 99 sayfa).
-- **Ölçümler:**
+### D12. Eval first: writing the questions before the system
+- **Decision:** 20 questions were written while there was no search system, and checked against the PDFs by hand.
+- **Why:** If the questions are written after the system is built, one unknowingly picks questions the system answers well. First the definition of "good", then the system.
+
+### D13. Defining the right result as (paper, page)
+- **Decision:** A search result counts as a "hit" if it comes from the expected page of the expected paper. Chunk ids are not used.
+- **Alternative:** A chunk-level label such as "the right answer is in chunk #142".
+- **Why:** We will change the chunk size many times. Chunk ids change each time and the eval set would be thrown away. The page, however, is fixed (together with version pinning, see D10).
+- **Known limitation:** One source page is kept for each fact. If the fact also appears on another page (e.g. q06: p.1 and p.2), the system can count as "missed" even when it finds the right information. If this causes problems in the measurements, an "any of these pages is enough" option will be added to the schema.
+
+### D14. Metrics: Recall@k and MRR (written by hand)
+- **Recall@k:** How many of the expected sources are in the top k results? Comparison questions have two sources; if one is found, 0.5.
+- **MRR:** The reciprocal of the rank of the first correct result (1st, 1/2, 1/3 …), averaged over the questions. Recall asks "did it find it?", MRR asks "how high did it find it?". Since only the first few results go to the LLM, the rank matters.
+- **Why no library:** To know the definition of the metrics exactly and to be able to show the formula clearly.
+- "Not in the document" questions are not part of these metrics (there is no page to find); in Phase 7 they will be measured with a "correct refusal rate".
+
+### D15. Question types and trap questions
+- **Distribution:** 6 single-page, 4 table, 3 figure, 3 comparison, 4 "not in the document". Results are reported separately per type (for findings like "we are bad at table questions").
+- **Traps:**
+  - In q17 the paper has close but different information (training time is there, cost is not).
+  - In q20 the answer is in the model's memory (bge-m3's vector size, from the model card) but not in the paper. Also, "1024" appears in the paper with another meaning (input length).
+  - In these questions the system should say "Dokümanda bulamadım" ("I could not find it in the document"); even a correct number counts as an error if it has no source.
+- **Lesson:** I first checked "not in the document" with a text search, and the search tool silently missed "1024". Checking by hand caught this error. A claim of "absent" is harder to verify than a claim of "present".
+
+---
+
+## Phase 3 — Ingest
+
+### D16. PDF parser: Docling (not PyMuPDF)
+- **Decision:** Docling 2.152. Measurement: `docs/benchmarks/parser_comparison.md` (MacBook Air M4, 5 papers, 99 pages).
+- **Measurements:**
 
   | | PyMuPDF 2.1 | Docling 2.152 |
   |---|---|---|
-  | Süre (99 sayfa) | ~12 sn | ~72 sn |
-  | Beklenen 5 başlık | 4/5 | 5/5 |
-  | Eval'deki 4 tablo satırı | 0/4 | 4/4 |
-  | Altyazı tanıma | yok | var |
-  | OCR | ayrıca Tesseract gerekir | dahili |
-  | Lisans | AGPL-3.0 | MIT |
+  | Time (99 pages) | ~12 s | ~72 s |
+  | 5 expected headings | 4/5 | 5/5 |
+  | 4 table rows from the eval | 0/4 | 4/4 |
+  | Caption detection | no | yes |
+  | OCR | needs Tesseract separately | built in |
+  | License | AGPL-3.0 | MIT |
 
-- **Neden:**
-  - PyMuPDF tabloları buluyor ama içeriğini bozuyor: satırları birleştiriyor, `55.8`'i `558` ve ayrı bir `.` olarak okuyor. Tablo soruları bu çıktıyla cevaplanamaz.
-  - PyMuPDF'te başlıklar PDF'in yer imlerinden geliyor; yer imi olmayan Ragas'ta 0 başlık çıktı. Docling başlıkları sayfa düzeninden tanıyor.
-  - Docling'in yavaşlığı tek seferlik bir maliyet (ingest bir kez yapılıyor).
-- **Bedel:** PyTorch ile ~1 GB kurulum ve model önbelleği.
-- **Özet:** "İki ayrıştırıcıyı eval setimin dayandığı tablo satırları üzerinde ölçtüm. PyMuPDF dört tablonun hiçbirini doğru çıkaramadı, ondalık noktaları kaybetti. Docling 6 kat yavaş ama dördünü de doğru çıkardı. Ingest tek seferlik olduğu için doğruluğu seçtim."
-- **Ölçüm sırasında yakalanan hata:** İlk çalıştırmada Docling'in q08'i de kaçırdığı görünüyordu. Hata benim kontrol kuralımdaydı ("13B" tek başına bir hücre olmalı sanıyordu; hücre "Our SELF-RAG 13B" idi). Ölçüm kodunu da test etmek gerekiyor.
+- **Why:**
+  - PyMuPDF finds the tables but garbles their content: it merges rows, reads `55.8` as `558` and a separate `.`. Table questions cannot be answered with this output.
+  - In PyMuPDF, headings come from the PDF's bookmarks; for Ragas, which has no bookmarks, 0 headings came out. Docling recognizes headings from the page layout.
+  - Docling's slowness is a one-time cost (ingest runs once).
+- **Cost:** ~1 GB of installation and model cache with PyTorch.
+- **Summary:** "I measured the two parsers on the table rows my eval set relies on. PyMuPDF extracted none of the four tables correctly and lost decimal points. Docling is 6× slower but extracted all four correctly. Since ingest runs once, I chose correctness."
+- **Bug caught during the measurement:** In the first run Docling also seemed to miss q08. The bug was in my check rule (it assumed "13B" had to be a cell on its own; the cell was "Our SELF-RAG 13B"). Measurement code needs testing too.
 
-### D17. Ingest'i iki adıma ayırmak: parse ve chunk
-- **Karar:** `ingest/parse.py` (Docling) PDF'i bizim basit öğe formatımıza (`ingest/elements.py`) çevirip `data/parsed/<makale>.jsonl` olarak kaydediyor. Chunking ayrı bir adım olacak ve bu dosyaları okuyacak.
-- **Neden:**
-  - Chunk ayarlarını defalarca değiştireceğiz. Parse ~70 sn sürüyor, chunking ise bir saniyeden kısa. Parse sonucu bir kez kaydedilip chunking istenildiği kadar yeniden çalıştırılabiliyor.
-  - Chunking kodu Docling'e bağlı değil; testleri Docling olmadan çalışıyor.
-  - Docling ileride değiştirilirse yalnızca parse adımı etkilenir.
+### D17. Splitting ingest into two steps: parse and chunk
+- **Decision:** `ingest/parse.py` (Docling) converts the PDF into our simple element format (`ingest/elements.py`) and saves it as `data/parsed/<paper>.jsonl`. Chunking will be a separate step that reads these files.
+- **Why:**
+  - We will change the chunk settings many times. Parsing takes ~70 s, chunking under a second. The parse result is saved once and chunking can be rerun as often as needed.
+  - The chunking code does not depend on Docling; its tests run without Docling.
+  - If Docling is ever replaced, only the parse step is affected.
 
-### D18. Bağımlılık grubu: `ingest`
-- **Karar:** Docling ayrı bir `ingest` grubunda. Yerelde varsayılan olarak kuruluyor (`[tool.uv] default-groups`); CI'da atlanıyor (`uv sync --no-group ingest` ve `uv run --no-sync`).
-- **Neden:** Linux'ta PyTorch, GPU kütüphaneleriyle birlikte birkaç GB indiriyor; her push'ta bunu beklemek CI'ı yavaşlatırdı. Docling gerektiren testler `pytest.importorskip` ile CI'da atlanıyor.
-- **Tuzak:** `uv run` çalışmadan önce ortamı varsayılan gruplara göre senkronize ediyor; CI'da `--no-sync` olmasaydı Docling yine kurulacaktı.
+### D18. Dependency group: `ingest`
+- **Decision:** Docling is in a separate `ingest` group. Locally it is installed by default (`[tool.uv] default-groups`); in CI it is skipped (`uv sync --no-group ingest` and `uv run --no-sync`).
+- **Why:** On Linux, PyTorch downloads several GB together with GPU libraries; waiting for this on every push would slow CI down. Tests that need Docling are skipped in CI with `pytest.importorskip`.
+- **Trap:** `uv run` syncs the environment to the default groups before running; without `--no-sync` in CI, Docling would be installed anyway.
 
-### D19. Parse sırasında atılan içerik
-- **Sayfa üst/alt bilgileri** (her sayfada tekrar eden "Preprint.", arXiv damgası): aramada gürültü.
-- **Kaynakça (References):** "BERT: Pre-training of…" gibi satırlar birçok soruya alakalı görünür ama hiçbirini cevaplamaz. Kaynakçadan sonra gelen **ekler tutuluyor** (QLoRA ve Self-RAG'in önemli tabloları orada).
-- **Tablo altyazılarının ayrı kopyası:** Docling tablo Markdown'ının başına altyazıyı zaten ekliyor; ayrı altyazı öğesi de tutulsaydı 71 altyazının 48'i iki kez indekslenecekti. Şekil altyazıları ayrı öğe olarak kalıyor (şeklin altyazıdan başka metni yok).
+### D19. Content dropped during parsing
+- **Page headers/footers** (repeated on every page: "Preprint.", the arXiv stamp): noise in search.
+- **References:** Lines such as "BERT: Pre-training of…" look relevant to many questions but answer none. The **appendices after the references are kept** (important tables of QLoRA and Self-RAG are there).
+- **The separate copy of table captions:** Docling already adds the caption to the beginning of the table's Markdown; if the separate caption element were kept too, 48 of 71 captions would be indexed twice. Figure captions stay as separate elements (a figure has no text other than its caption).
 
-### D20. Chunking kuralları
-- **Boyut:** Hedef ~300, üst sınır 400 **gerçek token** (embedding modelinin tokenizer'ı ile sayılıyor, bkz. D24). Modeller en fazla 512 token okuyor; aradaki pay önek (`passage: `), "başlık > bölüm" satırı ve özel token'lar için. 200 ve 500 gibi alternatifler eval ile denenecek.
-  - Ölçülen veri (5 makale): paragraf ortancası 44 kelime (birleştirmek gerekiyor), en büyük tablo 738 kelime (bölmek gerekiyor).
-- **Çok küçük ve çok büyük chunk'ın sorunları:** Küçük chunk bağlamı kaybeder ("it outperforms BM25": "it" kim?). Büyük chunk'ın embedding'i birçok konunun ortalaması olur ve hiçbirine net benzemez; LLM'e de alakasız metin gider ("lost in the middle").
-- **Sınırlar:** Bir chunk tek bir bölümden ve tek bir sayfadan **başlar**. Paragraflar bölünmez; 400 token'ı aşan paragraf cümle sınırlarından bölünür (LangChain `RecursiveCharacterTextSplitter`, `keep_separator="end"`).
-- **Tablolar:** Tek chunk. 400'ü aşarsa satır gruplarına bölünür ve her parçaya altyazı ile başlık satırı tekrar eklenir. Aksi halde `| tr | 45.8 | … | 75.6 |` satırındaki sayıların hangi sütuna ait olduğu bilinemez.
-- **Contextual chunk header:** Arama metni (`search_text`) "makale başlığı > bölüm" ile başlıyor; LLM'e ve kullanıcıya giden `text` orijinal kalıyor. Örnek: e5 s.3'teki "we end up with ∼270M text pairs" paragrafında "E5" ya da "CCPairs" geçmiyor; başlık eklenmeden BM25 bu paragrafı bulamaz.
-- **Örtüşme:** Yok, çünkü metin paragraf sınırlarından kesiliyor. Yalnızca uzun bir paragraf bölünürken 30 token örtüşme var.
-- **Sonuç (gerçek tokenizer ile):** 469 chunk (297 metin, 142 tablo parçası, 30 şekil). Ortanca 227 token. 22 tablo parçası 400'ü aşıyor (en çok 457): bunlar tek bir satırı bile ~250–330 token olan geniş tablolar. Altyazı + başlık + tek satır bölünemiyor; hepsi 512'nin altında kaldığı için kabul edildi.
+### D20. Chunking rules
+- **Size:** Target ~300, maximum 400 **real tokens** (counted with the embedding model's tokenizer, see D24). The models read at most 512 tokens; the margin is for the prefix (`passage: `), the "title > section" line and special tokens. Alternatives such as 200 and 500 will be tried with the eval.
+  - Measured data (5 papers): median paragraph 44 words (needs merging), largest table 738 words (needs splitting).
+- **Problems of very small and very large chunks:** A small chunk loses context ("it outperforms BM25": who is "it"?). A large chunk's embedding is the average of many topics and resembles none of them clearly; irrelevant text also goes to the LLM ("lost in the middle").
+- **Boundaries:** A chunk **starts** within one section and one page. Paragraphs are not split; a paragraph over 400 tokens is split at sentence boundaries (LangChain `RecursiveCharacterTextSplitter`, `keep_separator="end"`).
+- **Tables:** One chunk. Above 400 they are split into row groups, and the caption and header row are added to every piece again. Otherwise it is impossible to know which column the numbers in a row such as `| tr | 45.8 | … | 75.6 |` belong to.
+- **Contextual chunk header:** The search text (`search_text`) starts with "paper title > section"; the `text` that goes to the LLM and the user stays original. Example: the paragraph on e5 p.3, "we end up with ∼270M text pairs", mentions neither "E5" nor "CCPairs"; without the header BM25 cannot find it.
+- **Overlap:** None, because the text is cut at paragraph boundaries. Only when a long paragraph is split is there a 30-token overlap.
+- **Result (with the real tokenizer):** 469 chunks (297 text, 142 table pieces, 30 figures). Median 227 tokens. 22 table pieces exceed 400 (at most 457): these are wide tables in which even a single row is ~250–330 tokens. Caption + header + one row cannot be split; all stayed under 512, so they were accepted.
 
-### D21. Kapsama kontrolü: chunking cevapları kaybetti mi?
-- **Kontrol:** Cevabı olan 16 eval sorusunun her biri için, cevabın anahtar ifadesi beklenen sayfayı kapsayan bir chunk'ta var mı? Bu, aramanın ulaşabileceği üst sınır: chunking'de kaybolan bir cevabı hiçbir arama bulamaz.
-- **İlk sonuç: 12/16.** İki sebep vardı:
-  1. **Sayfa sonunda bölünen paragraflar (q01, q16):** Docling bir paragrafın konumunu birden fazla sayfa olarak (`[2, 3]`) veriyor; biz yalnızca ilkini kullanıyorduk. Düzeltme: Öğeler ve chunk'lar `pages` listesi taşıyor; eval'de bir chunk, beklenen sayfa bu listedeyse isabet sayılıyor. Kaynak da `s.2–3` gibi gösterilebilecek.
-  2. **Şeklin içindeki yazılar (q11, q12):** Şekiller atlanıp yalnızca altyazı tutuluyordu; "summer vacation" Self-RAG Şekil 1'in içinde yazıyor. Düzeltme: Docling'in `traverse_pictures=True` ayarıyla şeklin içindeki metinler okunuyor; her şekil "altyazı + [Figure text] …" olarak tek öğe oluyor. VLM gerektirmeyen, ücretsiz bir ara çözüm.
-- **Son sonuç: 16/16.**
-- **Ders:** Arama kurmadan önce "cevap indekste var mı?" diye bakmak, arama hatası ile veri hazırlama hatasını birbirinden ayırıyor.
-- **Açık iyileştirme:** Büyük şekiller (Self-RAG Şekil 1) bölünürken parçalara altyazı tekrar eklenmiyor; eval sonucuna göre karar verilecek.
+### D21. Coverage check: did chunking lose answers?
+- **Check:** For each of the 16 eval questions that have an answer, is the answer's key phrase in a chunk that covers the expected page? This is the upper bound search can reach: no search can find an answer lost in chunking.
+- **First result: 12/16.** There were two causes:
+  1. **Paragraphs split at a page end (q01, q16):** Docling gives a paragraph's position as more than one page (`[2, 3]`); we only used the first. Fix: elements and chunks carry a `pages` list; in the eval a chunk counts as a hit if the expected page is in this list. The source can then be shown as `s.2–3`.
+  2. **Text inside figures (q11, q12):** Figures were skipped and only the caption was kept; "summer vacation" is written inside Self-RAG's Figure 1. Fix: with Docling's `traverse_pictures=True` setting the text inside the figure is read; each figure becomes one element, "caption + [Figure text] …". A free interim solution that needs no VLM.
+- **Final result: 16/16.**
+- **Lesson:** Checking "is the answer in the index?" before building search separates search errors from data preparation errors.
+- **Open improvement:** When large figures (Self-RAG Figure 1) are split, the caption is not added to the pieces again; to be decided based on the eval results.
 
-### D22. Vektör veritabanı: Qdrant sunucusu (Docker)
-- **Karar:** Qdrant ayrı bir sunucu olarak Docker'da çalışıyor (`infra/docker-compose.yml`). Veri `data/qdrant/` klasöründe (git'e girmez); konteyner silinse de indeks kalır. Portlar yalnızca `127.0.0.1`'e açık.
-- **Alternatifler:**
-  - Qdrant'ın gömülü modu (`QdrantClient(path=...)`): Docker gerektirmez, ama gerçek kullanımdaki istemci–sunucu yapısını göstermez ve web paneli yok. Testlerde kullanılabilir.
-  - Chroma, FAISS: FAISS bir kütüphane, veritabanı değil (payload/filtre yok). Chroma da yaygın; Qdrant'ı filtreleme, hibrit (dense + sparse) arama desteği ve panelden ötürü seçtim.
-- **Sürüm tuzağı:** `langchain-qdrant` 1.2.0, `qdrant-client<1.16` istiyor. İstemci, sunucuyla en fazla bir minor sürüm fark olduğunda uyumluluğu garanti ediyor. Bu yüzden Docker imajı en güncel 1.20 değil, istemciye uyan **v1.15.5**. LangChain entegrasyonu güncellenince ikisi birlikte yükseltilir.
-- **Kavramlar:** *Embedding* metni anlamını temsil eden bir vektöre çevirir; *kosinüs benzerliği* iki vektörün yönüne bakar. Qdrant en yakın vektörleri tek tek karşılaştırarak değil, **HNSW** graf indeksiyle bulur (yaklaşık en yakın komşu). Her vektörün yanında bir *payload* (chunk metni, makale, sayfa, bölüm) saklanır.
-- **Model başına bir koleksiyon:** e5-small 384, bge-m3 1024 boyutlu vektör üretiyor; aynı koleksiyonda karışamazlar.
+### D22. Vector database: a Qdrant server (Docker)
+- **Decision:** Qdrant runs as a separate server in Docker (`infra/docker-compose.yml`). The data is in the `data/qdrant/` folder (not in git); the index stays even if the container is deleted. Ports are open only on `127.0.0.1`.
+- **Alternatives:**
+  - Qdrant's embedded mode (`QdrantClient(path=...)`): needs no Docker, but does not show the client–server setup of real use and has no web dashboard. Can be used in tests.
+  - Chroma, FAISS: FAISS is a library, not a database (no payload/filters). Chroma is also common; I chose Qdrant for filtering, hybrid (dense + sparse) search support and the dashboard.
+- **Version trap:** `langchain-qdrant` 1.2.0 requires `qdrant-client<1.16`. The client guarantees compatibility only when it differs from the server by at most one minor version. So the Docker image is not the latest 1.20 but **v1.15.5**, which fits the client. When the LangChain integration is updated, both are upgraded together.
+- **Concepts:** An *embedding* turns text into a vector that represents its meaning; *cosine similarity* looks at the direction of two vectors. Qdrant finds the nearest vectors not by comparing them one by one but with an **HNSW** graph index (approximate nearest neighbor). A *payload* (chunk text, paper, page, section) is stored next to each vector.
+- **One collection per model:** e5-small produces 384-dimensional vectors, bge-m3 1024-dimensional; they cannot be mixed in one collection.
 
-### D23. Linux'ta yalnızca CPU'luk PyTorch
-- **Sorun:** sentence-transformers PyTorch gerektiriyor ve artık ana bağımlılık (sorgu anında da embedding lazım). Linux'ta PyPI'daki torch, birkaç GB CUDA kütüphanesiyle geliyor; CI ve Docker imajları bunu her seferinde indirecekti.
-- **Karar:** `pyproject.toml`'da `[tool.uv.sources]` ile torch, **yalnızca Linux'ta** PyTorch'un CPU deposundan (`download.pytorch.org/whl/cpu`) kuruluyor. macOS PyPI sürümünü kullanmaya devam ediyor (Apple Silicon'da GPU'yu MPS ile zaten kullanabiliyor). `uv.lock` iki sürümü de platform işaretiyle tutuyor (`2.15.0` ve `2.15.0+cpu`).
-- **Ayrıntı:** uv'de `sources` yalnızca doğrudan bağımlılıklara uygulanıyor; bu yüzden `torch` listeye açıkça eklendi. `explicit = true`, bu depodan yalnızca torch'un alınmasını sağlıyor.
-- **Windows (RTX 3050 Ti):** Orada GPU'lu torch istenirse ayrı bir işaretle eklenebilir. Şimdilik gerek yok, embedding modelleri CPU'da da yeterince hızlı.
+### D23. CPU-only PyTorch on Linux
+- **Problem:** sentence-transformers requires PyTorch and is now a main dependency (embeddings are needed at query time too). On Linux, torch from PyPI comes with several GB of CUDA libraries; CI and Docker images would download this every time.
+- **Decision:** In `pyproject.toml`, with `[tool.uv.sources]`, torch is installed from PyTorch's CPU index (`download.pytorch.org/whl/cpu`) **only on Linux**. macOS keeps using the PyPI build (on Apple Silicon it can already use the GPU through MPS). `uv.lock` keeps both versions with platform markers (`2.15.0` and `2.15.0+cpu`).
+- **Detail:** In uv, `sources` only apply to direct dependencies; so `torch` was added to the list explicitly. `explicit = true` makes sure only torch is taken from this index.
+- **Windows (RTX 3050 Ti):** If GPU torch is wanted there, it can be added with a separate marker. Not needed for now; the embedding models are fast enough on CPU.
 
-### D24. Token sayımı: tahmin değil gerçek tokenizer
-- **Bulgu:** İlk indekslemede `ingest/index.py`'nin kontrolü, 362 chunk'tan **29'unun modelin 512 token sınırını aştığını** gösterdi. sentence-transformers uzun metni **hata vermeden keser**: tablonun alt satırları embedding'e hiç girmiyor, aramada görünmez oluyordu.
-- **Neden:** Chunking "kelime × 1,3" tahminiyle yapılmıştı. Gerçek/tahmin oranı (ortanca): metin 1,32 (tahmin doğru), şekil 1,56, **tablo 1,77**. Tablolar sayı ve sembol dolu: "0.71" bir kelime ama üç token (`0`, `.`, `71`); `|` ayrı token. Docling'in tablo hizalama boşlukları ise suçlu değildi: temizlemek yalnızca %2 kazandırıyordu (ölçüldü).
-- **Karar:** Chunking, embedding modelinin tokenizer'ı ile sayıyor (`tokenizer_counter`). Sayma fonksiyonu `chunk_paper`'a parametre olarak veriliyor; testler tokenizer indirmeden kelime tahminiyle çalışıyor.
-- **Model bağımlılığı:** multilingual-e5-small ve bge-m3 aynı XLM-RoBERTa tokenizer'ını kullanıyor (aynı metinde birebir aynı token'lar, doğrulandı). Bu yüzden model seçimi chunk'ları değiştirmiyor.
-- **Güvenlik ağı:** `ingest/index.py` her çalıştırmada önek dahil gerçek uzunluğu ölçüp sınırı aşan chunk sayısını yazdırıyor. Düzeltmeden sonra: **0** (en uzun 491).
-- **Ders:** Sessiz hatalar en tehlikelisi; varsayımlar (1,3 oranı) veri türüne göre ölçülmeli.
+### D24. Token counting: the real tokenizer, not an estimate
+- **Finding:** At the first indexing, the check in `ingest/index.py` showed that **29 of 362 chunks exceeded the model's 512-token limit**. sentence-transformers **truncates long text without an error**: the bottom rows of tables never reached the embedding and became invisible to search.
+- **Why:** Chunking had used a "words × 1.3" estimate. The real/estimate ratio (median): text 1.32 (estimate correct), figures 1.56, **tables 1.77**. Tables are full of numbers and symbols: "0.71" is one word but three tokens (`0`, `.`, `71`); `|` is a separate token. Docling's table alignment spaces were not the culprit: removing them gained only 2% (measured).
+- **Decision:** Chunking counts with the embedding model's tokenizer (`tokenizer_counter`). The counting function is passed to `chunk_paper` as a parameter; tests run with the word estimate without downloading a tokenizer.
+- **Model dependence:** multilingual-e5-small and bge-m3 use the same XLM-RoBERTa tokenizer (exactly the same tokens on the same text, verified). So the choice of model does not change the chunks.
+- **Safety net:** On every run, `ingest/index.py` measures the real length including the prefix and prints the number of chunks over the limit. After the fix: **0** (longest 491).
+- **Lesson:** Silent errors are the most dangerous; assumptions (the 1.3 ratio) must be measured per type of data.
 
-### D25. Retriever kavramı ve embedding modeli seçimi (baseline)
-- **Retriever nedir:** LangChain'de "soru al → sıralı `Document` listesi döndür" sözleşmesi (`retriever.invoke(soru)`). `store.as_retriever(search_kwargs={"k": 10})` içeride: soruyu embedding'e çevirir (e5'te `"query: "` önekiyle), Qdrant'a en yakın 10 vektörü sorar, payload'dan `Document` kurar. Eval kodu ve cevap zinciri yalnızca bu arayüzü bilir; Aşama 5'te BM25/hibrit retriever kod değişmeden takılabilir.
-- **Ölçüm:** `uv run python -m eval.run --fast [--model ...]`. 16 cevaplanabilir soru, yalnızca dense arama, Türkçe sorgu (çeviri yok), top_k=10. Apple M4, 2026-11-24. Ham sonuçlar: `docs/benchmarks/fast_eval/*.json` (soru başına sıra dahil).
+### D25. The retriever concept and the choice of embedding model (baseline)
+- **What a retriever is:** In LangChain, the contract "take a question → return a ranked list of `Document`s" (`retriever.invoke(question)`). `store.as_retriever(search_kwargs={"k": 10})` does this inside: it turns the question into an embedding (with the `"query: "` prefix for e5), asks Qdrant for the 10 nearest vectors and builds `Document`s from the payload. The eval code and the answer chain only know this interface; in Phase 5 a BM25/hybrid retriever can be plugged in without code changes.
+- **Measurement:** `uv run python -m eval.run --fast [--model ...]`. 16 answerable questions, dense search only, Turkish query (no translation), top_k=10. Apple M4, 2026-11-24. Raw results: `docs/benchmarks/fast_eval/*.json` (including the rank per question).
 
-| Model | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR | Sorgu gecikmesi (ortanca) | İndeksleme (469 chunk) | Boyut |
+| Model | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR | Query latency (median) | Indexing (469 chunks) | Size |
 |---|---|---|---|---|---|---|---|---|
-| multilingual-e5-small | 0,375 | 0,531 | 0,594 | **0,750** | **0,509** | **22 ms** | **11 sn** | ~0,5 GB |
-| bge-m3 | 0,312 | 0,594 | 0,625 | **0,750** | 0,477 | 43 ms | 303 sn | ~2,3 GB |
+| multilingual-e5-small | 0.375 | 0.531 | 0.594 | **0.750** | **0.509** | **22 ms** | **11 s** | ~0.5 GB |
+| bge-m3 | 0.312 | 0.594 | 0.625 | **0.750** | 0.477 | 43 ms | 303 s | ~2.3 GB |
 
-- **Yorum:** 16 soruda tek bir soru Recall'u 0,0625 değiştiriyor; aradaki farklar bu düzeyde, yani **anlamlı değil**. Soru bazında modeller birbirinden farklı soruları kaçırıyor (e5: q01, q12, q13; bge-m3: q11, q13, q15). Bu, ortalamaların küçük eval setinde ne kadar gürültülü olduğunu gösteriyor.
-- **Karar:** Varsayılan model **multilingual-e5-small**. Doğruluk eşit, sorgu 2 kat, indeksleme ~27 kat hızlı ve model 4,5 kat küçük. Eval seti 40–60 soruya çıktığında (Aşama 7) yeniden ölçülecek.
-- **Zayıf noktalar (Aşama 5–6'nın hedefi):**
-  - **Şekil soruları** (e5 Recall@10: 0,33): şekil chunk'ları kısa ve dağınık metinler.
-  - **Karşılaştırma soruları**: iki makaleden de chunk getirmek gerekiyor; tek bir Türkçe sorgu genelde bir makaleye yaslanıyor.
-  - **Tablo soruları** iyi (1,0): soruda "Tablo 6" gibi ifadeler ve tablo altyazısı eşleşiyor.
-- **Bilinen sınırlama:** Sonuç dosyaları, kod henüz commit edilmeden üretildiği için `git_commit` alanında `-dirty` işareti taşıyor.
+- **Interpretation:** With 16 questions, a single question changes Recall by 0.0625; the differences are at this level, so they are **not significant**. Per question, the models miss different questions (e5: q01, q12, q13; bge-m3: q11, q13, q15). This shows how noisy averages are on a small eval set.
+- **Decision:** Default model **multilingual-e5-small**. Equal accuracy, 2× faster queries, ~27× faster indexing and a 4.5× smaller model. To be measured again when the eval set reaches 40–60 questions (Phase 7).
+- **Weak points (the target of Phases 5–6):**
+  - **Figure questions** (e5 Recall@10: 0.33): figure chunks are short, scattered texts.
+  - **Comparison questions**: chunks from both papers are needed; a single Turkish query usually leans towards one paper.
+  - **Table questions** are good (1.0): phrases such as "Table 6" in the question match the table caption.
+- **Known limitation:** The result files carry a `-dirty` mark in the `git_commit` field, because they were produced before the code was committed.
 
-### D26. Cevap zinciri (LCEL) ve prompt tasarımı
-- **LCEL nedir:** LangChain bileşenlerinin hepsi *Runnable*: `invoke(girdi) → çıktı`. `|` operatörü bir bileşenin çıktısını sonrakine bağlar (Unix pipe gibi): `prompt | llm | StrOutputParser()`. Aynı arayüz sayesinde `stream`, `batch` ve Langfuse izleme bedavaya geliyor; retriever değiştirmek tek satır.
-- **Zincir:** `RunnableParallel(docs=retriever, question=RunnablePassthrough()).assign(answer=…)`.
-  - `RunnableParallel` aynı soruyu iki kola dağıtır: biri retriever'dan geçer, `RunnablePassthrough` soruyu olduğu gibi taşır → `{"docs", "question"}`.
-  - `.assign(answer=…)` bu sözlüğe cevabı ekler; dokümanlar kaybolmaz. Böylece cevaptaki kaynaklar, gerçekten getirilen chunk'larla karşılaştırılabiliyor.
-  - Alternatif: LangChain'in hazır `create_retrieval_chain` yardımcısı. Kullanmadım: aynı işi gizli yapıyor, açık hali hem öğretici hem kolay değiştirilir.
-- **Bağlam biçimi:** Her chunk `[kısa_ad, s.X, §Y]` etiketi altında **orijinal metniyle** (`text`, `search_text` değil; bkz. D20) veriliyor. Bölüm numarası varsa `§3.2`, yoksa adı (`§Abstract`); iki sayfalı chunk `s.2–3`.
-- **Prompt kuralları:** yalnızca bağlam; her iddiadan sonra etiketi aynen kopyala; cevap yoksa yalnızca "Dokümanda bulamadım."; cevap Türkçe, alıntı ve terimler orijinal dilde. Talimat İngilizce: küçük modeller İngilizce talimatı daha tutarlı izliyor.
-- **Neden "bulamadım" kuralı:** Kural olmasa model bağlamda olmayan bir soruya kendi bilgisiyle (ya da uydurarak) cevap verir; kaynaklı asistanın güvenilirliği tam olarak bu sınıra dayanıyor. Eval'deki 4 "dokümanda yok" sorusu bunu ölçüyor.
-- **Kaynak kontrolü:** `check_citations` cevaptaki etiketleri bağlama verilen etiketlerle karşılaştırır; bağlamda olmayan etiket = uydurulmuş kaynak. Şimdilik CLI uyarısı; Aşama 7'de metrik olacak.
-- **Bağlam boyutu:** İlk 5 chunk (~1.200 token). Hızlı eval'de Recall@5 = 0,59: bazı sorularda doğru chunk bağlama girmiyor. Reranker (Aşama 6) bunu hedefliyor.
+### D26. The answer chain (LCEL) and prompt design
+- **What LCEL is:** All LangChain components are *Runnables*: `invoke(input) → output`. The `|` operator connects one component's output to the next (like a Unix pipe): `prompt | llm | StrOutputParser()`. Thanks to the shared interface, `stream`, `batch` and Langfuse tracing come for free; changing the retriever is one line.
+- **Chain:** `RunnableParallel(docs=retriever, question=RunnablePassthrough()).assign(answer=…)`.
+  - `RunnableParallel` sends the same question to two branches: one goes through the retriever, `RunnablePassthrough` carries the question as is → `{"docs", "question"}`.
+  - `.assign(answer=…)` adds the answer to this dictionary; the documents are not lost. So the sources in the answer can be compared with the chunks that were really retrieved.
+  - Alternative: LangChain's ready-made `create_retrieval_chain` helper. Not used: it does the same thing hidden; the explicit version is both instructive and easy to change.
+- **Context format:** Each chunk is given under a `[short_name, s.X, §Y]` label **with its original text** (`text`, not `search_text`; see D20). The section number if there is one (`§3.2`), otherwise its name (`§Abstract`); a two-page chunk is `s.2–3`.
+- **Prompt rules:** only the context; after every claim copy the label exactly; if there is no answer, only "Dokümanda bulamadım."; the answer in Turkish, quotes and terms in their original language. The instructions are in English: small models follow English instructions more consistently.
+- **Why the "not found" rule:** Without the rule, the model answers a question that is not in the context from its own knowledge (or by making things up); the reliability of a cited assistant rests exactly on this boundary. The 4 "not in the document" questions in the eval measure this.
+- **Citation check:** `check_citations` compares the labels in the answer with the labels given in the context; a label not in the context = an invented source. For now a CLI warning; in Phase 7 it becomes a metric.
+- **Context size:** The top 5 chunks (~1,200 tokens). In the fast eval Recall@5 = 0.59: for some questions the right chunk does not enter the context. The reranker (Phase 6) targets this.
 
-### D27. LLM: qwen3:4b yerine qwen3:4b-instruct
-- **Bulgu (Apple M4, Ollama 0.40.18):** qwen3:4b "hibrit" model: aynı ağırlıklarla "düşünen" ve "düşünmeyen" modlarda çalışabiliyor. Varsayılan modda "2+2 kaç?" için **2.892 token gizli düşünme, 88 sn**; cevap tek kelime. `/no_think` ekiyle bile 637 token, 18 sn.
-- **Kapatma denemeleri** (OpenAI uyumlu API üzerinden):
-  - `think: false`: yok sayıldı (2.591 token, 99 sn).
-  - `reasoning_effort: "none"`: düşünme ayrı alana gitmedi, **cevabın içine** yazıldı ("Okay, so the user is asking…").
-  - Sonuç: güvenilir değil; süre de soruya göre 10–99 sn arasında oynuyor.
-- **Karar:** Aynı ailenin yalnızca talimat izleyen sürümü **qwen3:4b-instruct** (Qwen3-4B-Instruct-2507, 2,5 GB). Kod değişmedi; yalnızca `LLM_MODEL` ortam değişkeni (model sunucusu kuralının faydası).
-- **Neden RAG için yeterli:** Burada model akıl yürütmüyor, verilen bağlamı özetleyip kaynak gösteriyor. Düşünme modu bu iş için gecikmeye değmez. "Düşünen" model ile karşılaştırma Aşama 9'daki matrise eklenebilir.
+### D27. LLM: qwen3:4b-instruct instead of qwen3:4b
+- **Finding (Apple M4, Ollama 0.40.18):** qwen3:4b is a "hybrid" model: with the same weights it can run in "thinking" and "non-thinking" modes. In the default mode, "what is 2+2?" took **2,892 tokens of hidden thinking, 88 s**; the answer was one word. Even with the `/no_think` suffix, 637 tokens, 18 s.
+- **Attempts to turn it off** (through the OpenAI-compatible API):
+  - `think: false`: ignored (2,591 tokens, 99 s).
+  - `reasoning_effort: "none"`: the thinking did not go to a separate field but was written **into the answer** ("Okay, so the user is asking…").
+  - Result: not reliable; the time also varies between 10 and 99 s depending on the question.
+- **Decision:** The instruction-only version of the same family, **qwen3:4b-instruct** (Qwen3-4B-Instruct-2507, 2.5 GB). No code change; only the `LLM_MODEL` environment variable (a benefit of the model server rule).
+- **Why it is enough for RAG:** Here the model does not reason; it summarizes the given context and cites sources. A thinking mode is not worth the latency for this job. A comparison with a "thinking" model could be added to the Phase 9 matrix.
 
-### D28. İlk uçtan uca sonuç ve "doğru sayfa ≠ doğru chunk" dersi
-- **Ölçüm:** `uv run python -m eval.run --answers`. qwen3:4b-instruct (Ollama, Apple M4), e5-small, yalnızca dense, Türkçe sorgu, bağlamda 5 chunk. Sonuç dosyası: `docs/benchmarks/answers/2026-11-24_qwen3_4b_instruct.json`.
+### D28. The first end-to-end result and the lesson "right page ≠ right chunk"
+- **Measurement:** `uv run python -m eval.run --answers`. qwen3:4b-instruct (Ollama, Apple M4), e5-small, dense only, Turkish query, 5 chunks of context. Result file: `docs/benchmarks/answers/2026-11-24_qwen3_4b_instruct.json`.
 
-| Ölçüt | Sonuç |
+| Measure | Result |
 |---|---|
-| Doğru reddetme ("dokümanda yok" soruları) | **4/4** |
-| Uydurulmuş kaynak etiketi | **0** |
-| Kaynak etiketi olmayan cevap | **0** |
-| Yanlış reddetme (cevaplanabilir sorular) | 6/16 |
-| Soru başına süre (ortanca) | 5,9 sn |
+| Correct refusal ("not in the document" questions) | **4/4** |
+| Invented citation label | **0** |
+| Answer without a citation label | **0** |
+| Wrong refusal (answerable questions) | 6/16 |
+| Time per question (median) | 5.9 s |
 
-- **Yanlış reddetmelerin nedeni aramada, modelde değil:**
-  - q11, q13, q15: beklenen sayfa ilk 5 chunk'ta yok. Bağlamda cevap olmadığı için "bulamadım" demek **doğru davranış**.
-  - q08, q09: beklenen sayfa bağlamda, ama **yanlış chunk**. Sayılar tablo chunk'ında (self_rag-0059, bge_m3-0049); getirilen ise aynı sayfada tabloyu anlatan paragraflar. Model sayıyı uydurmak yerine reddetti: istenen davranış.
-  - q02: getirilen chunk eğitimin sonrasını anlatıyor; veri toplama yöntemi komşu chunk'ta.
-- **Ders: sayfa düzeyindeki Recall iyimser.** Eval sayfa düzeyinde tanımlı (D12): aynı sayfadaki herhangi bir chunk isabet sayılıyor. Tablo ile onu anlatan paragraf aynı sayfada olduğunda metrik "buldu" diyor, model ise cevabı göremiyor. Sayfa düzeyi yine doğru seçim (chunking değişince eval seti bozulmuyor), ama yorumlanırken bu sınır bilinmeli. Olası ek ölçüt: cevabın anahtar ifadesini içeren chunk'ın getirilip getirilmediği (D21'deki kapsama kontrolünün arama versiyonu).
-- **Sonraki aşamaların hedefi:** Tablo ve şekil chunk'ları birebir kelime eşleşmesiyle bulunur ("Table 2", "PopQA", "Recall@100", "Figure 1"). Bu, BM25 ve İngilizce sorgu çevirisinin (Aşama 5) tam olarak çözmesi beklenen sorun. Aynı 20 soru ile yeniden ölçülecek.
-- **Gözlem:** q12'de cevap doğru ama kaynak olarak beklenen Şekil 1 (s.1) yerine s.9'daki "Ethics Consideration" paragrafı gösterildi. Etiket bağlamda var (uydurma değil), ama asıl kaynak değil. Faithfulness bunu ölçmez; kaynak doğruluğu Aşama 7'de ayrıca ele alınacak.
+- **The cause of the wrong refusals is search, not the model:**
+  - q11, q13, q15: the expected page is not in the top 5 chunks. With no answer in the context, saying "not found" is **the right behavior**.
+  - q08, q09: the expected page is in the context, but **the wrong chunk**. The numbers are in the table chunk (self_rag-0059, bge_m3-0049); what was retrieved are paragraphs on the same page that describe the table. The model refused instead of making up a number: the desired behavior.
+  - q02: the retrieved chunk describes what happens after training; the data collection method is in the neighboring chunk.
+- **Lesson: page-level Recall is optimistic.** The eval is defined at page level (D12): any chunk on the same page counts as a hit. When a table and the paragraph describing it are on the same page, the metric says "found" while the model cannot see the answer. Page level is still the right choice (the eval set does not break when chunking changes), but this limit must be known when interpreting it. A possible extra measure: whether the chunk containing the answer's key phrase was retrieved (the search version of the coverage check in D21).
+- **The target of the next phases:** Table and figure chunks are found by exact word matches ("Table 2", "PopQA", "Recall@100", "Figure 1"). This is exactly the problem BM25 and English query translation (Phase 5) are expected to solve. To be measured again with the same 20 questions.
+- **Observation:** In q12 the answer is correct, but instead of the expected Figure 1 (p.1) the "Ethics Consideration" paragraph on p.9 was shown as the source. The label is in the context (not invented), but it is not the actual source. Faithfulness does not measure this; source accuracy will be handled separately in Phase 7.
 
-### D29. BM25: kendi retriever sınıfımız, birleştirme için EnsembleRetriever
-- **Karar:** BM25 için `app/bm25.py` içinde kendi `BM25Retriever` sınıfımız (LangChain `BaseRetriever` arayüzü, puanlama `rank-bm25`). Sonuç listelerinin RRF ile birleştirilmesi LangChain'in `EnsembleRetriever`'ı ile (Aşama 5c).
-- **Neden hazır BM25Retriever değil:** `langchain-community` paketinde; paket "sunset" (bakımı bırakılıyor) uyarısı veriyor. Ayrıca varsayılan kelime ayırıcısı `text.split()`: "BM25," ile "bm25" farklı kelime sayılıyor.
-- **EnsembleRetriever ne yapar, ne yapmaz:** Kendisi arama yapmaz; verilen retriever'ların listelerini toplar, her chunk'a `ağırlık / (60 + sıra)` puanı verip toplar, aynı chunk'ı `id_key` ile tekilleştirir. BM25 retriever'ına ihtiyaç duyar; onun yerine geçmez. Retriever'ları sırayla çalıştırır ve hepsine aynı girdiyi verir (kaynak kodundan doğrulandı).
-- **Kelime ayırıcı:** küçük harf; `recall@100`, `55.8`, `bge-m3` tek parça; noktalama atılır; scikit-learn'ün İngilizce stopword listesi. Kök bulma (stemming) yok, ayrıca denenebilir.
-  - Stopword'ler neden şart: makale metinlerinde "what/does/how" nadir geçtiği için idf'leri yüksek (3–4) çıkıyordu ve BM25'i alakasız paragraflara yönlendiriyordu. Çıkarınca deneme sorgusunda q09'un cevap chunk'ı 48. sıradan 11.'ye çıktı.
-  - Türkçe tuzak: Küçük harfe çevirme İngilizce kuralla yapılıyor (`turkish_lower` "IDF"yi "ıdf" yapardı). Ama Python `"İ".lower()` sonucu `i` + birleşik nokta (U+0307) veriyor ve kelimeyi bölüyor; bu yüzden önce `İ → i` dönüşümü yapılıyor. Testle sabitlendi.
-- **BM25 formülü (rank-bm25, k1=1,5, b=0,75):** `Σ idf(w) · f·(k1+1) / (f + k1·(1 − b + b·|D|/ort_uzunluk))`, `idf = ln((N − n + 0,5)/(n + 0,5))`. k1 doygunluk (aynı kelimenin tekrarı az ödüllendirilir), b uzunluk düzeltmesi.
-  - Okapi sınırı: Chunk'ların yarısından fazlasında geçen kelimenin idf'si ≤ 0. Böyle kelimeler tek başına eşleşme sağlamaz; çok küçük derlemlerde (testler) beklenmedik boş sonuç verir.
-  - Puanı 0 olan chunk döndürülmüyor: dense her zaman k sonuç verir, BM25 vermemeli; yoksa RRF alakasız chunk'lara sıra puanı dağıtır.
-- **İndeks:** Bellekte, başlangıçta `data/chunks.jsonl`'dan kuruluyor (469 chunk, milisaniyeler). Dense ile aynı `search_text` indeksleniyor; aynı chunk iki listede aynı `chunk_id`'yi taşıyor.
-- **Alternatif: Qdrant'ın kendi hibrit araması** (fastembed `Qdrant/bm25` seyrek vektörleri + sunucu tarafında RRF). Ölçeklenme yolu bu (milyonlarca belge, kalıcı indeks). İncelenen tuzaklar:
-  1. `langchain-qdrant` koleksiyonu `modifier=IDF` olmadan kuruyor: IDF'siz kelime sayımı olur, sessizce kötü sonuç verir.
-  2. Hibrit mod dense ve seyrek aramaya aynı sorguyu veriyor; bizim TR/EN tasarımı için `qdrant-client` ile özel sorgu yazmak gerekir.
-  3. fastembed kelime ayırıcısı `55.8`'i `55` ve `8`, `Recall@100`'ü `recal` ve `100` diye bölüyor (kök bulma ise var).
+### D29. BM25: our own retriever class, EnsembleRetriever for fusion
+- **Decision:** For BM25, our own `BM25Retriever` class in `app/bm25.py` (LangChain `BaseRetriever` interface, scoring with `rank-bm25`). Fusing the result lists with RRF via LangChain's `EnsembleRetriever` (Phase 5c).
+- **Why not the ready-made BM25Retriever:** It is in the `langchain-community` package, which shows a "sunset" (maintenance ending) warning. Also, its default tokenizer is `text.split()`: "BM25," and "bm25" count as different words.
+- **What EnsembleRetriever does and does not do:** It does not search itself; it collects the lists of the given retrievers, gives each chunk a score of `weight / (60 + rank)` and sums them, and deduplicates the same chunk by `id_key`. It needs a BM25 retriever; it does not replace one. It runs the retrievers in order and gives all of them the same input (verified in the source code).
+- **Tokenizer:** lowercase; `recall@100`, `55.8`, `bge-m3` stay whole; punctuation is dropped; scikit-learn's English stopword list. No stemming; could be tried separately.
+  - Why stopwords are needed: "what/does/how" are rare in paper text, so their idf came out high (3–4) and steered BM25 to irrelevant paragraphs. Removing them moved q09's answer chunk from rank 48 to 11 in a test query.
+  - Turkish trap: lowercasing uses the English rule (`turkish_lower` would turn "IDF" into "ıdf"). But Python's `"İ".lower()` gives `i` + a combining dot (U+0307) and splits the word; so `İ → i` is converted first. Pinned with a test.
+- **BM25 formula (rank-bm25, k1=1.5, b=0.75):** `Σ idf(w) · f·(k1+1) / (f + k1·(1 − b + b·|D|/avg_length))`, `idf = ln((N − n + 0.5)/(n + 0.5))`. k1 is saturation (repeats of the same word are rewarded less), b is the length correction.
+  - The Okapi limit: a word that appears in more than half of the chunks has idf ≤ 0. Such words alone do not produce a match; in very small corpora (tests) they give unexpected empty results.
+  - Chunks with a score of 0 are not returned: dense always returns k results, BM25 should not; otherwise RRF hands out rank points to irrelevant chunks.
+- **Index:** In memory, built at startup from `data/chunks.jsonl` (469 chunks, milliseconds). The same `search_text` as dense is indexed; the same chunk carries the same `chunk_id` in both lists.
+- **Alternative: Qdrant's own hybrid search** (fastembed `Qdrant/bm25` sparse vectors + RRF on the server). This is the path to scale (millions of documents, a persistent index). Traps examined:
+  1. `langchain-qdrant` creates the collection without `modifier=IDF`: without IDF it becomes a word count and silently gives bad results.
+  2. The hybrid mode gives dense and sparse search the same query; for our TR/EN design a custom query would have to be written with `qdrant-client`.
+  3. The fastembed tokenizer splits `55.8` into `55` and `8`, and `Recall@100` into `recal` and `100` (it does have stemming).
 
-### D30. BM25'in Türkçe sorguyla ilk ölçümü: dense ile birbirini tamamlıyor
-- **Ölçüm:** `uv run python -m eval.run --fast --retriever bm25`. Çeviri yok, Türkçe sorgu. Apple M4.
+### D30. The first measurement of BM25 with a Turkish query: it complements dense
+- **Measurement:** `uv run python -m eval.run --fast --retriever bm25`. No translation, Turkish query. Apple M4.
 
-| Retriever | Recall@1 | Recall@5 | Recall@10 | MRR | Gecikme |
+| Retriever | Recall@1 | Recall@5 | Recall@10 | MRR | Latency |
 |---|---|---|---|---|---|
-| dense (e5-small) | 0,375 | 0,594 | 0,750 | 0,509 | 22 ms |
-| BM25 | 0,375 | 0,562 | 0,750 | 0,485 | 0,4 ms |
+| dense (e5-small) | 0.375 | 0.594 | 0.750 | 0.509 | 22 ms |
+| BM25 | 0.375 | 0.562 | 0.750 | 0.485 | 0.4 ms |
 
-- **Beklenmeyen sonuç:** Türkçe sorgu İngilizce metinde BM25 ile hiç eşleşmez sanılıyordu. Eşleşiyor, çünkü sorular İngilizce terimlerle dolu: "Ragas", "Self-RAG", "PopQA", "MKQA", "M3-Embedding", "faithfulness", "QLoRA". Bunlar tam BM25'in güçlü olduğu nadir, özel kelimeler.
-- **Birbirini tamamlama:** Dense'in ilk 10'da bulamadığı q01, q12, q13'ü BM25 4., 1., 1. sırada buluyor; BM25'in bulamadığı q05, q11, q15'i dense 2., 6., 9. sırada buluyor. İkisinden en az biri **16/16** soruyu ilk 10'da buluyor. RRF ile birleştirme (5c) için güçlü bir gerekçe.
-  - BM25'in kaçırdıkları terimsiz, tamamen Türkçe anlatımlı sorular (q05: "sorgu ile pasajı ayırt etmek için hangi önek"; q11: "yaz tatili" örneği). Dense'in kaçırdıkları ise özel ad/şekil numarası içerenler.
-- **Eval seti uyarısı:** Sorulardaki İngilizce terim yoğunluğu BM25'i kolaylaştırıyor olabilir. Gerçek kullanıcılar da yapay zekâ konularında İngilizce terim kullanıyor, ama eval seti genişletilirken (Aşama 7) terimsiz, doğal Türkçe sorular da eklenmeli. Çevirinin (5b) katkısı en çok bu tür sorularda görülmeli.
+- **Unexpected result:** A Turkish query was thought never to match English text with BM25. It does, because the questions are full of English terms: "Ragas", "Self-RAG", "PopQA", "MKQA", "M3-Embedding", "faithfulness", "QLoRA". These are exactly the rare, specific words BM25 is strong at.
+- **Complementing each other:** BM25 finds q01, q12, q13, which dense misses in the top 10, at ranks 4, 1, 1; dense finds q05, q11, q15, which BM25 misses, at ranks 2, 6, 9. At least one of the two finds **16/16** questions in the top 10. A strong case for fusing them with RRF (5c).
+  - What BM25 misses are term-free questions worded fully in Turkish (q05: "which prefix to tell the query from the passage"; q11: the "summer vacation" example). What dense misses are those with proper names/figure numbers.
+- **Eval set warning:** The density of English terms in the questions may be making things easy for BM25. Real users also use English terms in AI topics, but when the eval set is extended (Phase 7), term-free, natural Turkish questions should be added too. The contribution of translation (5b) should show most on such questions.
 
-### D31. Hibrit arama (dense + BM25, RRF): ilk ölçüm
-- **Kurulum:** `app/retrieval.py`. `EnsembleRetriever(retrievers=[dense, bm25], weights=[0.5, 0.5], c=60, id_key="chunk_id")`; iki listenin her biri k sonuç getiriyor, birleşik liste ilk k'ya kısaltılıyor. Retriever `.env`'den seçiliyor: `RETRIEVER=dense|bm25|hybrid`.
-- **RRF örneği:** İki listede de 2. olan chunk: `0,5/62 + 0,5/62 = 0,0161`. Yalnızca bir listede 1. olan: `0,5/61 = 0,0082`. RRF **uzlaşmayı** ödüllendiriyor: iki yöntemin birlikte beğendiği chunk, tek bir yöntemin şampiyonunu geçiyor.
-- **Hızlı eval (Türkçe sorgu, çeviri yok, Apple M4):**
+### D31. Hybrid search (dense + BM25, RRF): first measurement
+- **Setup:** `app/retrieval.py`. `EnsembleRetriever(retrievers=[dense, bm25], weights=[0.5, 0.5], c=60, id_key="chunk_id")`; each of the two lists returns k results, the fused list is cut to the top k. The retriever is chosen in `.env`: `RETRIEVER=dense|bm25|hybrid`.
+- **RRF example:** A chunk ranked 2nd in both lists: `0.5/62 + 0.5/62 = 0.0161`. One ranked 1st in only one list: `0.5/61 = 0.0082`. RRF rewards **agreement**: a chunk both methods like beats the champion of a single method.
+- **Fast eval (Turkish query, no translation, Apple M4):**
 
 | Retriever | Recall@1 | Recall@3 | Recall@5 | Recall@10 | MRR |
 |---|---|---|---|---|---|
-| dense | 0,375 | 0,531 | 0,594 | 0,750 | **0,509** |
-| BM25 | 0,375 | 0,500 | 0,562 | 0,750 | 0,485 |
-| hybrid | 0,375 | 0,469 | **0,625** | **0,812** | 0,487 |
+| dense | 0.375 | 0.531 | 0.594 | 0.750 | **0.509** |
+| BM25 | 0.375 | 0.500 | 0.562 | 0.750 | 0.485 |
+| hybrid | 0.375 | 0.469 | **0.625** | **0.812** | 0.487 |
 
-- **Cevap eval (qwen3:4b-instruct, bağlamda 5 chunk):**
+- **Answer eval (qwen3:4b-instruct, 5 chunks of context):**
 
 | | dense | hybrid |
 |---|---|---|
-| Doğru reddetme | 4/4 | 4/4 |
-| Tam cevap (16 cevaplanabilir soru) | 10 | 9 |
-| Kısmi cevap (içerik + "bulamadım") | 0 | 2 (q14, q16) |
-| Reddetme | 6 | 5 |
-| Geçersiz kaynak etiketi | 0 | 1 (q14: model `bge_m3` yerine `bge_m-3` yazdı) |
+| Correct refusal | 4/4 | 4/4 |
+| Full answer (16 answerable questions) | 10 | 9 |
+| Partial answer (content + "not found") | 0 | 2 (q14, q16) |
+| Refusal | 6 | 5 |
+| Invalid citation label | 0 | 1 (q14: the model wrote `bge_m-3` instead of `bge_m3`) |
 
-- **Yorum:** Hibrit, ilk 10'da daha çok doğru sayfa getiriyor (Recall@10 +0,06), ama ilk 5'te fark küçük ve cevap kalitesine yansımıyor. RRF uzlaşmayı ödüllendirdiği için yalnızca bir yöntemin bulduğu chunk'lar (q11: yalnızca dense, 6. sıra) geriye düşüyor; "ikisinden biri 16/16 buluyor" üst sınırına ulaşılamıyor.
-- **Karar:** Varsayılan retriever şimdilik **dense** kalıyor (ölçülmüş bir iyileşme yok). Hibritin asıl değeri reranker ile birlikte bekleniyor (Aşama 6): reranker ilk 10–20 adayı yeniden sıralar, bu yüzden aday havuzunun genişliği (Recall@10/20) önemli; hibrit tam bunu artırıyor.
-- **Ölçümde düzeltilen iki hata:**
-  1. "Reddetme" sayımı, cevabın içinde "Dokümanda bulamadım." geçmesine bakıyordu. Model bazen önce kısmi cevap verip sonuna bu cümleyi ekliyor; bunlar reddetme sayılıyordu. Artık üç tür var: `answer`, `partial`, `refusal`. Kayıtlı iki sonucun özeti, LLM yeniden çalıştırılmadan saklanan cevaplardan yeniden hesaplandı.
-  2. Kaynak etiketi düzeltme fonksiyonu her tireyi uzun tireye çeviriyordu (`bge_m-3` → `bge_m–3`); artık yalnızca sayfa aralıklarına uygulanıyor.
-  3. (Süreç) `--answers` sonuç dosyasının adında retriever yoktu; hibrit sonuç dense sonucunun üstüne yazıldı. Dense sonuç git'ten geri alındı, dosya adına retriever eklendi.
-- **Görülen model hatası (sayımların yakalamadığı):** Karşılaştırma sorularında 4B model iki makalenin bilgilerini karıştırıyor (q14: M3'ün [CLS] yöntemini E5'e; q16: QLoRA bulgularını Ragas'a mal ediyor). Etiket geçerli, iddia yanlış. Bunu RAGAS faithfulness ölçümü yakalamalı (Aşama 7); daha büyük model karşılaştırması Aşama 9.
+- **Interpretation:** Hybrid brings more right pages into the top 10 (Recall@10 +0.06), but in the top 5 the difference is small and does not show in answer quality. Because RRF rewards agreement, chunks found by only one method (q11: dense only, rank 6) fall back; the upper bound "one of the two finds 16/16" cannot be reached.
+- **Decision:** The default retriever stays **dense** for now (no measured improvement). Hybrid's real value is expected together with a reranker (Phase 6): the reranker reorders the top 10–20 candidates, so the breadth of the candidate pool (Recall@10/20) matters; hybrid increases exactly that.
+- **Two measurement bugs fixed:**
+  1. The "refusal" count checked whether "Dokümanda bulamadım." appeared in the answer. The model sometimes first gives a partial answer and then adds this sentence at the end; these were counted as refusals. Now there are three kinds: `answer`, `partial`, `refusal`. The summaries of the two saved results were recomputed from the stored answers without rerunning the LLM.
+  2. The citation label normalization turned every hyphen into an en dash (`bge_m-3` → `bge_m–3`); now it is applied only to page ranges.
+  3. (Process) The `--answers` result file name did not contain the retriever; the hybrid result overwrote the dense result. The dense result was restored from git, and the retriever was added to the file name.
+- **Model error seen (not caught by the counts):** In comparison questions, the 4B model mixes up the information of the two papers (q14: attributes M3's [CLS] method to E5; q16: attributes QLoRA's findings to Ragas). The label is valid, the claim is wrong. RAGAS faithfulness should catch this (Phase 7); a larger-model comparison in Phase 9.
 
-### D32. TR→EN sorgu çevirisi ve varsayılan retriever: dense(TR) + BM25(EN)
-- **Çeviri zinciri:** `app/translate.py`, LCEL ile `prompt | LLM | metin`. Ardından temizleme adımı: "Translation:" etiketi, tırnaklar ve açıklama satırları atılır. Çıktı boşsa orijinal soru kullanılır (çeviri başarısız olsa da arama çalışır).
-  - **Temperature 0:** Her adımda en olası token seçilir. Aynı soru her seferinde aynı çeviriyi verir; eval tekrarlanabilir kalır.
-  - **Prompt kuralları:** Teknik terimler, model/veri seti adları ve sayılar aynen kalır. "Tablo 6" → "Table 6". Zaten İngilizce olan soru değiştirilmez. Bunun için sezgisel bir "Türkçe karakter var mı" kontrolü yerine modele güveniliyor: "E5 modeli neyi ölçer" sorusunda hiç Türkçe karakter yok.
-- **Eval için kayıtlı çeviriler:** `eval/translations.jsonl` (`uv run python -m eval.translations`). Hızlı eval LLM çağırmaz; her koşu aynı çevirileri kullanır, böylece Recall farkı çeviri rastlantısından değil retriever'dan gelir.
-  - Alanlar: `en` modelin ham çevirisi, hiç değiştirilmez (gerçek sistemin göreceği budur); `en_fixed` insan düzeltmesi; `reviewed`.
-  - Önlemler: Dosya varsa `--force` olmadan yeniden üretilmez (insan kontrolü silinmesin). Yükleyici, Türkçe soru sonradan değiştiyse "çeviri eski" diye hata verir.
-  - 20 sorunun 20'si çevrildi, ortanca 0,83 sn (en fazla 1,69 sn), qwen3:4b-instruct, Apple M4.
-  - Kontrol bulguları:
-    - **q11 yanlış:** "deneme" → "trial" (doğrusu "essay"; "trial" Self-RAG'de 0 kez geçiyor).
-    - **q07, q16:** Türkçe "uyum" → "alignment". Ragas makalesi "agreement" diyor; "alignment" 0 kez geçiyor. Bu çeviri hatası değil, **kelime uyuşmazlığı** (vocabulary mismatch): soran kişi makalenin hangi kelimeyi seçtiğini bilemez. BM25'i yapay olarak kolaylaştırmamak için düzeltilmedi.
-- **Tasarım: önce çevir, sonra dağıt.** Retriever girdisi `{"tr": ..., "en": ...}` sözlüğü. Çeviri bir kez yapılır; her kol `itemgetter("tr"|"en")` ile kendi dilini alır. Varyantlar kodda bir tablo olarak tutuluyor (`BRANCHES`: varyant → (dil, motor) listesi). Aynı motor birden fazla kolda kullanılırsa bir kez kurulup paylaşılıyor.
-  - `EnsembleRetriever.invoke` girdiyi `str` diye tipliyor, ama kaynak koduna göre (langchain-classic 1.1.0, `rank_fusion`) girdiyi değiştirmeden her kola iletiyor. Sözlük girdisi bu davranışa dayanıyor; bir testle sabitlendi (`test_ensemble_passes_a_dict_query_unchanged`). Yeni bir sürüm girdiyi dönüştürürse test kırılır.
-  - Çevirisiz varyantlarda sorgu yalnızca `{"tr"}`; LLM boşuna çağrılmaz. Çevirili bir varyant `"en"`yi bulamazsa `KeyError` ile hata verir, sessizce Türkçe soruyla aramaz.
-- **Hızlı eval** (16 cevaplanabilir soru, e5-small, kayıtlı çeviriler, Apple M4; gecikmeye çeviri dahil değil):
+### D32. TR→EN query translation and the default retriever: dense(TR) + BM25(EN)
+- **Translation chain:** `app/translate.py`, with LCEL `prompt | LLM | text`. Then a cleaning step: the "Translation:" label, quotes and explanation lines are dropped. If the output is empty, the original question is used (search works even if translation fails).
+  - **Temperature 0:** At every step the most likely token is chosen. The same question gives the same translation every time; the eval stays reproducible.
+  - **Prompt rules:** Technical terms, model/dataset names and numbers stay as they are. "Tablo 6" → "Table 6". A question already in English is not changed. For this, the model is trusted instead of a heuristic "are there Turkish characters" check: the question "E5 modeli neyi ölçer" has no Turkish characters at all.
+- **Stored translations for the eval:** `eval/translations.jsonl` (`uv run python -m eval.translations`). The fast eval does not call the LLM; every run uses the same translations, so differences in Recall come from the retriever, not from translation chance.
+  - Fields: `en` is the model's raw translation, never changed (this is what the real system will see); `en_fixed` is a human correction; `reviewed`.
+  - Safeguards: If the file exists, it is not regenerated without `--force` (so the human review is not deleted). The loader raises a "stale translation" error if the Turkish question was changed later.
+  - 20 of 20 questions translated, median 0.83 s (at most 1.69 s), qwen3:4b-instruct, Apple M4.
+  - Review findings:
+    - **q11 wrong:** "deneme" → "trial" (should be "essay"; "trial" appears 0 times in Self-RAG).
+    - **q07, q16:** Turkish "uyum" → "alignment". The Ragas paper says "agreement"; "alignment" appears 0 times. This is not a translation error but a **vocabulary mismatch**: the person asking cannot know which word the paper chose. Not corrected, so as not to make BM25 artificially easier.
+- **Design: translate first, then distribute.** The retriever input is a `{"tr": ..., "en": ...}` dictionary. The translation is done once; each branch takes its language with `itemgetter("tr"|"en")`. The variants are kept as a table in the code (`BRANCHES`: variant → list of (language, engine)). If the same engine is used in more than one branch, it is built once and shared.
+  - `EnsembleRetriever.invoke` types its input as `str`, but according to its source code (langchain-classic 1.1.0, `rank_fusion`) it passes the input unchanged to each branch. The dictionary input relies on this behavior; pinned with a test (`test_ensemble_passes_a_dict_query_unchanged`). If a new version converts the input, the test breaks.
+  - In untranslated variants the query is only `{"tr"}`; the LLM is not called for nothing. If a translated variant cannot find `"en"`, it fails with a `KeyError` instead of silently searching with the Turkish question.
+- **Fast eval** (16 answerable questions, e5-small, stored translations, Apple M4; latency excludes translation):
 
-| Varyant | Kollar | R@1 | R@3 | R@5 | R@10 | MRR | Gecikme |
+| Variant | Branches | R@1 | R@3 | R@5 | R@10 | MRR | Latency |
 |---|---|---|---|---|---|---|---|
-| dense | dense(TR) | 0,375 | 0,531 | 0,594 | 0,750 | 0,509 | 22 ms |
-| bm25 | BM25(TR) | 0,375 | 0,500 | 0,562 | 0,750 | 0,485 | 0,6 ms |
-| hybrid | dense(TR) + BM25(TR) | 0,375 | 0,469 | 0,625 | 0,812 | 0,487 | 21 ms |
-| dense_en | dense(EN) | 0,312 | 0,562 | 0,688 | 0,844 | 0,492 | 19 ms |
-| bm25_en | BM25(EN) | **0,469** | 0,656 | 0,750 | **0,906** | **0,646** | 0,5 ms |
-| dense_tr_en | dense(TR) + dense(EN) | 0,438 | 0,562 | 0,656 | 0,812 | 0,552 | 43 ms |
-| hybrid_en | dense(TR) + dense(EN) + BM25(EN) | 0,375 | 0,656 | 0,719 | 0,844 | 0,556 | 44 ms |
-| **dense_tr_bm25_en** | dense(TR) + BM25(EN) | 0,375 | **0,719** | **0,781** | 0,844 | 0,563 | 22 ms |
+| dense | dense(TR) | 0.375 | 0.531 | 0.594 | 0.750 | 0.509 | 22 ms |
+| bm25 | BM25(TR) | 0.375 | 0.500 | 0.562 | 0.750 | 0.485 | 0.6 ms |
+| hybrid | dense(TR) + BM25(TR) | 0.375 | 0.469 | 0.625 | 0.812 | 0.487 | 21 ms |
+| dense_en | dense(EN) | 0.312 | 0.562 | 0.688 | 0.844 | 0.492 | 19 ms |
+| bm25_en | BM25(EN) | **0.469** | 0.656 | 0.750 | **0.906** | **0.646** | 0.5 ms |
+| dense_tr_en | dense(TR) + dense(EN) | 0.438 | 0.562 | 0.656 | 0.812 | 0.552 | 43 ms |
+| hybrid_en | dense(TR) + dense(EN) + BM25(EN) | 0.375 | 0.656 | 0.719 | 0.844 | 0.556 | 44 ms |
+| **dense_tr_bm25_en** | dense(TR) + BM25(EN) | 0.375 | **0.719** | **0.781** | 0.844 | 0.563 | 22 ms |
 
-  - Eski üç varyant, refactor sonrası dünküyle birebir aynı sayıları verdi: yeni yapı davranışı değiştirmedi.
-- **Bulgu 1: çevirinin en büyük katkısı BM25'e.** MRR 0,485 → 0,646. İlk 10'da bulunamayan soru kalmadı. Kelime eşleşmesi makalenin dilinde sorulunca çalışıyor; CLAUDE.md'deki dil stratejisinin gerekçesi ölçümle doğrulandı.
-- **Bulgu 2: yanlış tahmin.** q11'deki "trial" hatasının BM25'i bozacağını tahmin etmiştim; bm25_en q11'i 1. sırada buldu. Sorgudaki diğer kelimeler (Self-RAG, Figure 1, vacation, prompt) tek kelimelik hatayı telafi etti. BM25 tek bir kelimeye değil, kelimelerin toplamına bakar.
-- **Bulgu 3: kol sayısı = oy sayısı.** hybrid_en, bm25_en'den kötü. Eşit ağırlıklı üç kolda dense fiilen 2/3 oy alıyor. q13'te BM25(EN) doğru chunk'ı 1. sırada buluyor, iki dense kol hiç bulamıyor:
-  - Doğru chunk (yalnız BM25'te 1.): `1/3 · 1/61 = 0,0055`
-  - İki dense listede 5. olan yanlış chunk: `2 · 1/3 · 1/65 = 0,0103`
-  - Sonuç: BM25'in "eminim" sinyali bastırılıyor (D31'deki "tek listede bulunanı geriye itme" sorununun güçlü hâli). Çözüm, ağırlık denemek değil, gerekçesi önceden belli bir varyant: **her motor kendi en iyi dilinde, birer oy** (dense TR + BM25 EN). q13 hybrid_en'de bulunamıyordu, bu varyantta 5. sırada.
-  - Ağırlıkları 16 soruda deneyerek ayarlamak bilinçli olarak yapılmadı: bu sorulara uyan, yenilerinde işe yaramayan bir ayar bulunurdu (aşırı uyum).
-- **Cevap eval** (qwen3:4b-instruct, bağlamda 5 chunk, çeviri canlı ve gecikmeye dahil, Apple M4):
+  - After the refactor, the three old variants gave exactly the same numbers as the day before: the new structure did not change behavior.
+- **Finding 1: translation helps BM25 the most.** MRR 0.485 → 0.646. No question is left unfound in the top 10. Word matching works when the question is asked in the paper's language; the reason for the language strategy in CLAUDE.md was confirmed by measurement.
+- **Finding 2: a wrong prediction.** I predicted that the "trial" error in q11 would break BM25; bm25_en found q11 at rank 1. The other words in the query (Self-RAG, Figure 1, vacation, prompt) made up for the one-word error. BM25 looks at the sum of the words, not at a single word.
+- **Finding 3: number of branches = number of votes.** hybrid_en is worse than bm25_en. With three equally weighted branches, dense effectively gets 2/3 of the votes. In q13 BM25(EN) finds the right chunk at rank 1, and neither dense branch finds it:
+  - Right chunk (1st in BM25 only): `1/3 · 1/61 = 0.0055`
+  - A wrong chunk ranked 5th in both dense lists: `2 · 1/3 · 1/65 = 0.0103`
+  - Result: BM25's "I am sure" signal is suppressed (a strong form of D31's "pushing back what only one list found"). The fix is not to try weights but a variant whose rationale is known in advance: **each engine in its best language, one vote each** (dense TR + BM25 EN). q13 was not found in hybrid_en; in this variant it is at rank 5.
+  - Tuning the weights by trying them on 16 questions was deliberately not done: it would find a setting that fits these questions and fails on new ones (overfitting).
+- **Answer eval** (qwen3:4b-instruct, 5 chunks of context, live translation included in the latency, Apple M4):
 
 | | dense | hybrid | bm25_en | **dense_tr_bm25_en** |
 |---|---|---|---|---|
-| Doğru reddetme | 4/4 | 4/4 | 4/4 | 4/4 |
-| Tam cevap (16) | 10 | 9 | 11 | **13** |
-| Kısmi | 0 | 2 | 1 | 0 |
-| Reddetme | 6 | 5 | 4 | 3 |
-| Kaynak bağlamdaydı ama reddetti | — | — | 3 | 2 (q08, q09) |
-| Geçersiz etiket | 0 | 1 | 0 | 0 |
-| Gecikme (ortanca) | 5,9 sn | 5,6 sn | 6,5 sn | 7,8 sn |
+| Correct refusal | 4/4 | 4/4 | 4/4 | 4/4 |
+| Full answer (16) | 10 | 9 | 11 | **13** |
+| Partial | 0 | 2 | 1 | 0 |
+| Refusal | 6 | 5 | 4 | 3 |
+| Source in context but refused | — | — | 3 | 2 (q08, q09) |
+| Invalid label | 0 | 1 | 0 | 0 |
+| Latency (median) | 5.9 s | 5.6 s | 6.5 s | 7.8 s |
 
-  - dense_tr_bm25_en cevapları beklenen cevaplarla elle karşılaştırıldı:
-    - **10 doğru:** q01, q03–q07, q10, q11, q13, q16. q16 dün makaleleri karıştırıyordu, şimdi doğru.
-    - **1 eksik:** q02.
-    - **2 yanlış:** q12 (üç "Multi"den biri yanlış), q14 (E5'in average pooling'ini söylemiyor). Bunlar model hatası, arama hatası değil.
-  - Bu elle kontrol yalnızca bu varyant için yapıldı; dünkü dense cevapları aynı titizlikle okunmadı. Otomatik doğruluk ölçümü Aşama 7'de (RAGAS).
-- **Karar:** Varsayılan `RETRIEVER=dense_tr_bm25_en`. İlk 5'te en iyi Recall (0,781) bu varyantta; LLM'e 5 chunk verildiği için en önemli metrik bu. Cevap sayısı da aynı yönü gösteriyor (10 → 13).
-  - **Bedeli:** Soru başına ~1,9 sn daha uzun. ~0,8 sn'si çeviriden, gerisi daha çok soruya (daha uzun) cevap verilmesinden geliyor.
-  - **Sınırlar:**
-    - 16 soru az; farkların çoğu 1–2 soruluk.
-    - Eval seti İngilizce terim ağırlıklı ve bu BM25'i kolaylaştırıyor (D30).
-    - Anlam sorularında (q05, q15) dense hâlâ daha iyi; bu yüzden dense kol tutuluyor.
-  - Aşama 7'de eval seti 40–60 soruya çıkınca yeniden ölçülecek. Reranker (Aşama 6) bu varyantın aday listesi üzerine kurulacak.
-- **Süreç düzeltmesi:** Aynı gün aynı varyant iki kez çalıştırılınca sonuç dosyası üzerine yazılıyordu. Artık `unique_path` dosya varsa `_2`, `_3` ekliyor (CLAUDE.md: eski sonuç asla ezilmez).
+  - The dense_tr_bm25_en answers were compared with the expected answers by hand:
+    - **10 correct:** q01, q03–q07, q10, q11, q13, q16. q16 mixed up the papers yesterday; now it is correct.
+    - **1 incomplete:** q02.
+    - **2 wrong:** q12 (one of the three "Multi"s wrong), q14 (does not mention E5's average pooling). These are model errors, not search errors.
+  - This hand check was done only for this variant; yesterday's dense answers were not read with the same care. Automatic correctness measurement in Phase 7 (RAGAS).
+- **Decision:** Default `RETRIEVER=dense_tr_bm25_en`. The best Recall in the top 5 (0.781) is in this variant; since 5 chunks go to the LLM, this is the most important metric. The number of answers points the same way (10 → 13).
+  - **Cost:** ~1.9 s longer per question. ~0.8 s of it comes from translation, the rest from answering more questions (with longer answers).
+  - **Limits:**
+    - 16 questions are few; most differences are 1–2 questions.
+    - The eval set is heavy in English terms, and this makes things easy for BM25 (D30).
+    - On meaning questions (q05, q15) dense is still better; that is why the dense branch is kept.
+  - To be measured again when the eval set reaches 40–60 questions in Phase 7. The reranker (Phase 6) will be built on this variant's candidate list.
+- **Process fix:** When the same variant was run twice on the same day, the result file was overwritten. Now `unique_path` adds `_2`, `_3` if the file exists (CLAUDE.md: an old result is never overwritten).
 
-### D33. Reranker (cross-encoder): arama ölçümleri iyileşti, cevaplar iyileşmedi; varsayılan kapalı
-- **Bi-encoder ile cross-encoder farkı:**
-  - **Bi-encoder** (dense arama, e5): Soru ve chunk ayrı ayrı vektöre çevrilir. Chunk vektörleri ingest'te bir kez hesaplanır; arama hızlıdır, ama iki metin birbirini hiç "görmez", bütün anlam tek bir vektöre sıkışır.
-  - **Cross-encoder:** Soru ve chunk transformer'a birlikte girer (`[soru] [SEP] [chunk]`). Dikkat (attention) katmanları sorudaki her kelimeyi chunk'taki her kelimeyle karşılaştırır, model tek bir alaka puanı verir. Daha isabetlidir, ama önceden hesaplanacak bir şey yoktur: her (soru, chunk) çifti için model baştan çalışır.
-- **Neden iki aşama:** 469 chunk'ın hepsini cross-encoder'dan geçirmek, soru başına 469 model çalıştırması demek. Bu yüzden önce hızlı arama 20 aday getirir (önemli olan Recall: doğru chunk 20'nin içinde mi?), sonra cross-encoder yalnızca bu 20 adayı sıralar (önemli olan doğru chunk'ın ilk k'ya girmesi).
-- **LangChain'de ne kullanıldı** (langchain-classic kaynak kodundan kontrol edildi):
-  - `CrossEncoderReranker`: Her aday için `(soru, page_content)` çifti kurar, `model.score(çiftler)` ile puanlatır, büyükten küçüğe sıralar ve ilk `top_n`'i döndürür. Kullanıldı.
-  - Model sarmalayıcısı `HuggingFaceCrossEncoder` yalnızca `langchain-community`'de var (kullanılmıyor, D29). Bu yüzden `langchain_core.cross_encoders.BaseCrossEncoder` arayüzüyle kendi sarmalayıcımız yazıldı (`app/rerank.py`, içinde sentence-transformers `CrossEncoder`).
-  - `ContextualCompressionRetriever` kullanılmadı: aynı sorguyu hem retriever'a hem reranker'a veriyor. Bizim sorgumuz `{"tr","en"}` sözlüğü, reranker'a ise tek bir dilde metin gerekiyor. Yerine 3 satırlık LCEL: adayları getir, `query[dil]` ile yeniden sırala.
-  - Puanlar sigmoid'den geçmiş ya da ham logit olabilir; sıralama değişmez, çünkü sigmoid tekdüze (monoton) artan bir fonksiyon.
-- **Karşılaştırılan iki reranker** (bilgiler Hugging Face'ten):
-  - `bge_m3`: `BAAI/bge-reranker-v2-m3`, Türkçe soruyla. 568M parametre, çok dilli, Apache-2.0, ~2,3 GB.
-  - `minilm_en`: `cross-encoder/ms-marco-MiniLM-L6-v2`, İngilizce çeviriyle. 23M parametre, yalnızca İngilizce, Apache-2.0, ~90 MB.
-  - Bu karşılaştırmanın sorduğu soru: "Çeviri varken büyük, çok dilli bir reranker'a gerek var mı?"
-- **Sessiz kesme bulundu ve düzeltildi:**
-  - MiniLM'in azami uzunluğu 512 token. En uzun soruyla birlikte **142 tablo chunk'ının 94'ü** bu sınırı aşıyordu (en uzun çift 1538 token); model tabloların alt satırlarını hiç görmeden puanlayacaktı.
-  - Neden: Docling'in hizalı Markdown tabloları (`|----------|`). BERT'in WordPiece tokenizer'ı her tireyi ayrı bir token sayıyor; e5'in SentencePiece tokenizer'ı tire dizisini birleştiriyor. Chunk boyutunu e5'e göre ayarlamıştık (D24); **token sınırı modele özgüdür.**
-  - Çözüm: Yalnızca reranker girdisinde tablo dolgusu sıkıştırılıyor (`compact`: 3'ten uzun tire dizisi → `---`, çoklu boşluk → tek boşluk). İndekse dokunulmadı. Sonrasında sınırı aşan çift sayısı MiniLM'de 94'ten 0'a, bge'de 4'ten 0'a indi (bge'nin sınırı 8192 olduğu için onda zaten kesme yoktu).
-  - Sarmalayıcı sınırı aşan çiftleri sayıyor; sayı eval sonuç dosyasına yazılıyor (`reranker_counts`). Bu koşularda 340 çiftin 0'ı.
-- **Hızlı eval** (16 cevaplanabilir soru, retriever `dense_tr_bm25_en`, 20 aday → ilk 10, Apple M4; bge MPS üzerinde float32):
+### D33. Reranker (cross-encoder): search metrics improved, answers did not; off by default
+- **Bi-encoder vs cross-encoder:**
+  - **Bi-encoder** (dense search, e5): The question and the chunk are turned into vectors separately. Chunk vectors are computed once at ingest; search is fast, but the two texts never "see" each other, and the whole meaning is squeezed into one vector.
+  - **Cross-encoder:** The question and the chunk go into the transformer together (`[question] [SEP] [chunk]`). The attention layers compare every word of the question with every word of the chunk, and the model gives a single relevance score. It is more accurate, but nothing can be precomputed: the model runs from scratch for every (question, chunk) pair.
+- **Why two stages:** Passing all 469 chunks through a cross-encoder means 469 model runs per question. So fast search first brings 20 candidates (what matters is Recall: is the right chunk among the 20?), then the cross-encoder ranks only these 20 candidates (what matters is getting the right chunk into the top k).
+- **What was used in LangChain** (checked in the langchain-classic source code):
+  - `CrossEncoderReranker`: builds a `(question, page_content)` pair for each candidate, scores them with `model.score(pairs)`, sorts from high to low and returns the top `top_n`. Used.
+  - The model wrapper `HuggingFaceCrossEncoder` exists only in `langchain-community` (not used, D29). So our own wrapper was written with the `langchain_core.cross_encoders.BaseCrossEncoder` interface (`app/rerank.py`, with sentence-transformers' `CrossEncoder` inside).
+  - `ContextualCompressionRetriever` was not used: it gives the same query to both the retriever and the reranker. Our query is a `{"tr","en"}` dictionary, while the reranker needs text in one language. Instead, 3 lines of LCEL: fetch the candidates, rerank with `query[language]`.
+  - Scores may be passed through a sigmoid or be raw logits; the ranking does not change, because the sigmoid is a monotonically increasing function.
+- **The two rerankers compared** (information from Hugging Face):
+  - `bge_m3`: `BAAI/bge-reranker-v2-m3`, with the Turkish question. 568M parameters, multilingual, Apache-2.0, ~2.3 GB.
+  - `minilm_en`: `cross-encoder/ms-marco-MiniLM-L6-v2`, with the English translation. 23M parameters, English only, Apache-2.0, ~90 MB.
+  - The question this comparison asks: "With translation in place, is a large multilingual reranker needed?"
+- **Silent truncation found and fixed:**
+  - MiniLM's maximum length is 512 tokens. Together with the longest question, **94 of 142 table chunks** exceeded this limit (longest pair 1538 tokens); the model would have scored the tables without ever seeing their bottom rows.
+  - Why: Docling's aligned Markdown tables (`|----------|`). BERT's WordPiece tokenizer counts every hyphen as a separate token; e5's SentencePiece tokenizer merges runs of hyphens. We had tuned the chunk size to e5 (D24); **the token limit is model-specific.**
+  - Fix: Table padding is collapsed only in the reranker input (`compact`: runs of more than 3 hyphens → `---`, multiple spaces → one space). The index was not touched. After this, the number of pairs over the limit dropped from 94 to 0 for MiniLM and from 4 to 0 for bge (bge's limit is 8192, so it had no truncation anyway).
+  - The wrapper counts pairs over the limit; the count is written to the eval result file (`reranker_counts`). In these runs, 0 of 340 pairs.
+- **Fast eval** (16 answerable questions, retriever `dense_tr_bm25_en`, 20 candidates → top 10, Apple M4; bge on MPS in float32):
 
-| Reranker | R@1 | R@3 | R@5 | R@10 | MRR | Gecikme (çeviri hariç) |
+| Reranker | R@1 | R@3 | R@5 | R@10 | MRR | Latency (excl. translation) |
 |---|---|---|---|---|---|---|
-| yok | 0,375 | 0,719 | 0,781 | 0,844 | 0,563 | 22 ms |
-| bge_m3 (TR) | **0,562** | 0,656 | **0,812** | 0,906 | 0,670 | 2695 ms |
-| minilm_en (EN) | 0,531 | **0,781** | 0,781 | 0,906 | **0,706** | 140 ms |
+| none | 0.375 | 0.719 | 0.781 | 0.844 | 0.563 | 22 ms |
+| bge_m3 (TR) | **0.562** | 0.656 | **0.812** | 0.906 | 0.670 | 2695 ms |
+| minilm_en (EN) | 0.531 | **0.781** | 0.781 | 0.906 | **0.706** | 140 ms |
 
-  - Her iki reranker da q01'i kurtardı: q01 reranker'sız ilk 10'da yoktu ama 20 adayın içindeydi.
-  - Güçlü yanları farklı: bge şekil sorularının üçünü de 1. sıraya koydu; minilm tek sayfalık sorularda R@3 = 1,00 yaptı.
-  - Reranker her zaman iyileştirmiyor: bge q05'i 2. sıradan 9.'ya, minilm q12'yi 3.'den 6.'ya düşürdü.
-- **Cevap eval** (qwen3:4b-instruct, bağlamda 5 chunk, çeviri canlı; aynı gün, Apple M4):
+  - Both rerankers rescued q01: without a reranker q01 was not in the top 10 but was among the 20 candidates.
+  - Their strengths differ: bge put all three figure questions at rank 1; minilm made R@3 = 1.00 on single-page questions.
+  - A reranker does not always improve things: bge dropped q05 from rank 2 to 9, minilm dropped q12 from 3 to 6.
+- **Answer eval** (qwen3:4b-instruct, 5 chunks of context, live translation; same day, Apple M4):
 
-| | reranker yok | bge_m3 | minilm_en |
+| | no reranker | bge_m3 | minilm_en |
 |---|---|---|---|
-| Doğru reddetme | 4/4 | 4/4 | 4/4 |
-| Cevaplanan / kısmi / reddedilen (16) | 13 / 0 / 3 | 10 / 2 / 4 | 12 / 0 / 4 |
-| **Doğru** (elle, beklenen cevapla) | **10** | **10** | **7** |
-| Gecikme (ortanca) | 8,2 sn | 12,3 sn | 9,8 sn |
+| Correct refusal | 4/4 | 4/4 | 4/4 |
+| Answered / partial / refused (16) | 13 / 0 / 3 | 10 / 2 / 4 | 12 / 0 / 4 |
+| **Correct** (by hand, against the expected answer) | **10** | **10** | **7** |
+| Latency (median) | 8.2 s | 12.3 s | 9.8 s |
 
-  - **Tekrarlanabilirlik kontrolü:** Reranker'sız koşu bugün yeniden çalıştırıldı; 20 cevabın 20'si dünküyle birebir aynı (temperature 0). Gecikme 7,8 sn'den 8,2 sn'ye çıktı; karşılaştırma aynı günün sayısıyla yapıldı.
-  - Doğruluk elle sayıldı, tek koşu. Sayılara q02 (yüzeysel) ve minilm'in q16'sı (belirsiz) dahil değil. Kısmi cevaplar içerik doğruysa doğru sayıldı (bge q16).
-  - **Kazanılanlar:** bge q12'yi düzeltti (baseline'da üç "Multi"den biri yanlıştı) ve q02'ye daha ayrıntılı cevap verdi.
-  - **Kaybedilenler:**
-    - q05 (bge): Doğru chunk ilk 5'ten düştü; model reddetti. Bağlamda kaynak olmadığı için davranış doğru, hata reranker'ın.
-    - q12 (minilm): Aynı durum; Şekil 1 chunk'ı ilk 5'ten düştü.
-    - q11 (ikisinde de): Kaynak bağlamda, ama reranker'ın öne çıkardığı "retrieval nasıl çalışır" chunk'ları modeli yanılttı. Model "retrieval yapmıyor" yerine arama sürecini anlattı.
-    - q10 (minilm): Yanlış sayı (%87,0 yerine %64,4); bağlama giren başka bir tablo satırından.
-  - **Gecikme:** minilm +1,6 sn, bge +4,1 sn. Bunun 0,14 ve 2,7 sn'si reranking'in kendisi. Kalan ~1,4 sn'nin nedeni ölçülmedi; bağlamlar ~%10 uzadı (ortanca 4168 → ~4570 karakter), reranker ile Ollama aynı GPU belleğini paylaşıyor olabilir.
-- **Neden arama iyileşti ama cevaplar iyileşmedi:**
-  1. LLM'e 5 chunk gidiyor; R@5 neredeyse hiç değişmedi (minilm 0,781 → 0,781). Reranker ilk 5'in **içindeki sırayı** değiştirdi; LLM için sıra pek önemli değil.
-  2. Ölçüt sayfa düzeyinde (D28): Aynı sayfanın yanlış chunk'ı da isabet sayılıyor. Reranker'ın "konuyla ilgili ama cevabı içermeyen" chunk'ları öne çıkarması Recall'da görünmüyor, cevapta görünüyor (q11).
-  3. 4B model dikkat dağıtıcı chunk'lara karşı hassas: Bağlamdaki her chunk "alakalı görünür" hâle gelince yanlış olanı seçebiliyor.
-  4. Karşılaştırma soruları (q14–q16, R@5 0,17–0,33) bir sıralama sorunu değil, çeşitlilik sorunu: Cross-encoder her chunk'ı tek tek puanlar, ilk 5 tek makaleden gelebilir. → G1 (LangGraph) belge karşılaştırma aracı.
-- **Karar:** Varsayılan **`RERANKER=` (kapalı)**. Ölçülmüş bir cevap kazancı yok; minilm doğruluğu düşürdü, bge 4 sn ekliyor. Kod ve iki reranker seçeneği kalıyor (`RERANKER=bge_m3|minilm_en`).
-  - İki reranker arasında bge daha güvenli: doğrulukta baseline ile berabere, minilm'den 3 doğru fazla. Ama 19 kat yavaş.
-  - **Sınırlar:** 16 soru, elle doğruluk, tek koşu; farkların çoğu 1–3 soru.
-  - **Yeniden ölçülecek:**
-    - Aşama 7: 40–60 soru, RAGAS faithfulness ve chunk düzeyinde bir alaka ölçütü.
-    - Aşama 9: daha büyük LLM. Daha güçlü bir model, daha iyi sıralanmış bağlamdan daha çok yararlanabilir.
-  - **Denenmemiş fikirler:**
-    - Reranker + **3 chunk'lık bağlam** (minilm R@3 0,781 > baseline 0,719): Daha kısa prompt, daha hızlı ve daha az dikkat dağıtan bir cevap üretebilir.
-    - bge'yi float16 ile çalıştırmak (gecikme).
+  - **Reproducibility check:** The run without a reranker was rerun today; 20 of 20 answers were exactly the same as yesterday (temperature 0). Latency rose from 7.8 s to 8.2 s; the comparison uses the same day's number.
+  - Correctness was counted by hand, single run. The counts exclude q02 (shallow) and minilm's q16 (ambiguous). Partial answers were counted as correct if their content was right (bge q16).
+  - **Gained:** bge fixed q12 (in the baseline one of the three "Multi"s was wrong) and gave a more detailed answer to q02.
+  - **Lost:**
+    - q05 (bge): The right chunk dropped out of the top 5; the model refused. With no source in the context the behavior is correct; the error is the reranker's.
+    - q12 (minilm): The same; the Figure 1 chunk dropped out of the top 5.
+    - q11 (both): The source is in the context, but the "how retrieval works" chunks the reranker moved up misled the model. Instead of "it does not retrieve", the model described the retrieval process.
+    - q10 (minilm): A wrong number (64.4% instead of 87.0%), from another table row that entered the context.
+  - **Latency:** minilm +1.6 s, bge +4.1 s. Of this, 0.14 and 2.7 s are the reranking itself. The cause of the remaining ~1.4 s was not measured; the contexts got ~10% longer (median 4168 → ~4570 characters), and the reranker and Ollama may share the same GPU memory.
+- **Why search improved but answers did not:**
+  1. 5 chunks go to the LLM; R@5 barely changed (minilm 0.781 → 0.781). The reranker changed the **order within** the top 5; for the LLM the order hardly matters.
+  2. The measure is page level (D28): the wrong chunk of the same page counts as a hit too. The reranker moving up chunks that are "on topic but do not contain the answer" does not show in Recall, but shows in the answer (q11).
+  3. The 4B model is sensitive to distracting chunks: when every chunk in the context "looks relevant", it can pick the wrong one.
+  4. Comparison questions (q14–q16, R@5 0.17–0.33) are not a ranking problem but a diversity problem: a cross-encoder scores each chunk on its own, so the top 5 can come from a single paper. → G1 (LangGraph) document comparison tool.
+- **Decision:** Default **`RERANKER=` (off)**. No measured answer gain; minilm lowered correctness, bge adds 4 s. The code and both reranker options stay (`RERANKER=bge_m3|minilm_en`).
+  - Of the two rerankers, bge is safer: tied with the baseline in correctness, 3 more correct than minilm. But 19× slower.
+  - **Limits:** 16 questions, correctness by hand, single run; most differences are 1–3 questions.
+  - **To be measured again:**
+    - Phase 7: 40–60 questions, RAGAS faithfulness and a chunk-level relevance measure.
+    - Phase 9: a larger LLM. A stronger model may benefit more from a better-ranked context.
+  - **Untried ideas:**
+    - Reranker + **a 3-chunk context** (minilm R@3 0.781 > baseline 0.719): a shorter prompt might give a faster and less distracted answer.
+    - Running bge in float16 (latency).
 
-### D34. Derlem 5 → 18 makale: aday seçimi, iki ingest düzeltmesi ve gerileme ölçümü
-- **Neden önce derlem:** 5 makalede doğru chunk'ı bulmak kolaydı ve skorlar iyimser çıkıyordu. Ayrıca eval soruları yazıldıktan sonra makale eklenirse "dokümanda yok" soruları cevaplanabilir hâle gelebilirdi. Bu yüzden derlem, eval seti büyütülmeden önce büyütüldü.
-- **Aday seçimi:**
-  - Projenin kullandığı ya da kullanacağı tekniklerden 33 aday belirlendi; lisanslar arXiv OAI-PMH'tan kontrol edildi.
-  - **13'ü CC BY 4.0:** ARES, ColBERTv2, Contriever, Multilingual E5, RAPTOR, GraphRAG, Chain-of-Thought, Self-Consistency, ReAct, Reflexion, Mistral 7B, vLLM, Docling.
-  - Elenenler:
-    - LoRA, DPR, HyDE, Lost in the Middle, Llama 2, MTEB ve diğerleri: arXiv varsayılan lisansı.
+### D34. Corpus 5 → 18 papers: candidate selection, two ingest fixes and a regression measurement
+- **Why the corpus first:** With 5 papers, finding the right chunk was easy and the scores came out optimistic. Also, if papers were added after the eval questions were written, "not in the document" questions could become answerable. So the corpus was grown before the eval set.
+- **Candidate selection:**
+  - 33 candidates were picked from techniques the project uses or will use; licenses were checked through arXiv OAI-PMH.
+  - **13 are CC BY 4.0:** ARES, ColBERTv2, Contriever, Multilingual E5, RAPTOR, GraphRAG, Chain-of-Thought, Self-Consistency, ReAct, Reflexion, Mistral 7B, vLLM, Docling.
+  - Rejected:
+    - LoRA, DPR, HyDE, Lost in the Middle, Llama 2, MTEB and others: arXiv's default license.
     - BEIR, Sentence-BERT: CC BY-SA.
     - SPLADE: CC BY-NC-SA.
-  - Seçim ölçütü, eşleştirilebilir konular. Ragas ↔ ARES, E5 ↔ mE5 ↔ bge-m3 ↔ Contriever ↔ ColBERTv2, CoT ↔ Self-Consistency, ReAct ↔ Reflexion, RAPTOR ↔ GraphRAG çiftleri karşılaştırma soruları için doğal; aynı zamanda arama için gerçekçi dikkat dağıtıcılar.
-  - Sürümler arXiv API'den alınıp sabitlendi (eval sayfa numaraları PDF sürümüne bağlı).
-- **Sonuç:** 18 makale, 1734 chunk (metin 1103, tablo 412, şekil 219). Docling ile ayrıştırma 13 makalede 2 dk 25 sn; e5-small ile indeksleme 25 sn (Apple M4).
-- **Düzeltme 1: yazar adları bölüm başlığı sanılıyordu.**
-  - Docling, ilk sayfadaki yazar adlarını "section header" olarak etiketledi. ARES'te "Matei Zaharia" Giriş bölümünün ortasında başlık oldu ve sonraki 8 paragraf `§Matei Zaharia` diye kaynak gösterilecekti. Aynı durum Reflexion'da (5 yazar adı) ve Docling'de ("Version 1.0") da vardı.
-  - Kural (`demote_front_matter_headings`): 1. sayfada numarasız bir başlık, yalnızca belgenin başlığıysa (ilk başlık), "Abstract" ya da "Introduction" ise bölüm başlangıcı sayılır; diğerleri düz metne çevrilir ve bölümler yeniden hesaplanır.
-  - 8 başlık metne çevrildi (3 makale). Eski 5 makalede hiçbir eleman değişmedi. Docling'e bağlı olmayan saf bir fonksiyon olduğu için CI'da test ediliyor. `ingest.parse` çevrilen başlık sayısını yazdırıyor.
-- **Düzeltme 2: uzun tablo altyazıları her parçada tekrarlanıyordu.**
-  - Token sayacı (D24) 24 chunk'ın 512 sınırını aştığını yakaladı (en uzunu 787). Hepsi ARES tablolarından. Altyazılar bir paragraf uzunluğunda (Tablo 1'de 356 token); `split_table` altyazıyı ve başlık satırını her parçaya tekrar koyduğu için tek satırlık parçalar bile ~770 token'a çıkıyordu.
-  - Kural: Altyazı bütçenin yarısını (200 token) aşıyorsa tam altyazı **bir kez** ayrı parça olarak indekslenir; satır parçalarına yalnızca başlığı konur ("Table 1: ARES Ranking ... GPT-3.5 Judge"). "vs." kısaltması yüzünden ilk noktadan değil, ikinci iki noktadan kesiliyor.
-  - Eşik bilerek yüksek seçildi; yalnızca ARES'in 4 tablosu etkileniyor. Self-RAG Tablo 2 (145 token, bilinen "neredeyse kopya parçalar" sorunu) etkilenmiyor. Böylece eski 5 makalenin 469 chunk'ı **birebir aynı** kaldı (kontrol edildi) ve gerileme ölçümü yalnızca derlem büyümesini ölçüyor.
-  - **Kalan 4 chunk kabul edildi:** ARES Tablo 6 çok geniş; sütun başlığı satırı tek başına 332 token, `|---|` ayırıcısı 90 token. Bu 4 chunk'ta (%0,2) indeksteki son ~35 token kesiliyor; LLM'e giden metin tam. Ayırıcıları bütün tablolarda sıkıştırmak bunu çözer, ama eski chunk'ları da değiştirir; ayrı bir ölçümle yapılmalı.
-- **Gerileme ölçümü** (aynı 20 soru; `dense_tr_bm25_en`; e5-small; qwen3:4b-instruct; Apple M4):
+  - The selection criterion is topics that can be paired. The pairs Ragas ↔ ARES, E5 ↔ mE5 ↔ bge-m3 ↔ Contriever ↔ ColBERTv2, CoT ↔ Self-Consistency, ReAct ↔ Reflexion, RAPTOR ↔ GraphRAG are natural for comparison questions, and at the same time realistic distractors for search.
+  - Versions were taken from the arXiv API and pinned (the eval page numbers depend on the PDF version).
+- **Result:** 18 papers, 1734 chunks (1103 text, 412 table, 219 figure). Parsing the 13 papers with Docling took 2 min 25 s; indexing with e5-small 25 s (Apple M4).
+- **Fix 1: author names were taken for section headings.**
+  - Docling labeled the author names on the first page as "section header". In ARES, "Matei Zaharia" became a heading in the middle of the Introduction, and the next 8 paragraphs would have been cited as `§Matei Zaharia`. The same happened in Reflexion (5 author names) and Docling ("Version 1.0").
+  - Rule (`demote_front_matter_headings`): an unnumbered heading on page 1 counts as a section start only if it is the document title (the first heading), "Abstract" or "Introduction"; others are turned into plain text and the sections are recomputed.
+  - 8 headings were turned into text (3 papers). No element changed in the old 5 papers. It is a pure function that does not depend on Docling, so it is tested in CI. `ingest.parse` prints the number of demoted headings.
+- **Fix 2: long table captions were repeated in every piece.**
+  - The token counter (D24) caught 24 chunks over the 512 limit (the longest 787). All were from ARES tables. The captions are a paragraph long (356 tokens in Table 1); since `split_table` repeated the caption and header row in every piece, even one-row pieces grew to ~770 tokens.
+  - Rule: if the caption exceeds half the budget (200 tokens), the full caption is indexed **once** as a separate piece; only its title goes into the row pieces ("Table 1: ARES Ranking ... GPT-3.5 Judge"). Because of the abbreviation "vs.", it is cut at the second colon, not the first period.
+  - The threshold was set high on purpose; only 4 ARES tables are affected. Self-RAG Table 2 (145 tokens, the known "near-duplicate pieces" problem) is not affected. This way the 469 chunks of the old 5 papers stayed **exactly the same** (checked), and the regression measurement only measures the corpus growth.
+  - **The remaining 4 chunks were accepted:** ARES Table 6 is very wide; its column header row alone is 332 tokens, the `|---|` separator 90 tokens. In these 4 chunks (0.2%) the last ~35 tokens are cut in the index; the text given to the LLM is complete. Collapsing the separators in all tables would fix this, but would also change the old chunks; it should be done with a separate measurement.
+- **Regression measurement** (same 20 questions; `dense_tr_bm25_en`; e5-small; qwen3:4b-instruct; Apple M4):
 
-| Varyant | R@1 | R@3 | R@5 | R@10 | MRR |
+| Variant | R@1 | R@3 | R@5 | R@10 | MRR |
 |---|---|---|---|---|---|
-| dense | 0,375 → 0,375 | 0,531 → 0,469 | 0,594 → 0,469 | 0,750 → 0,750 | 0,509 → 0,481 |
-| bm25_en | 0,469 → 0,594 | 0,656 → 0,719 | 0,750 → 0,750 | 0,906 → 0,750 | 0,646 → 0,693 |
-| hybrid_en | 0,375 → 0,375 | 0,656 → 0,656 | 0,719 → 0,656 | 0,844 → 0,812 | 0,556 → 0,537 |
-| **dense_tr_bm25_en** | 0,375 → 0,375 | 0,719 → 0,594 | 0,781 → 0,688 | 0,844 → 0,781 | 0,563 → 0,521 |
+| dense | 0.375 → 0.375 | 0.531 → 0.469 | 0.594 → 0.469 | 0.750 → 0.750 | 0.509 → 0.481 |
+| bm25_en | 0.469 → 0.594 | 0.656 → 0.719 | 0.750 → 0.750 | 0.906 → 0.750 | 0.646 → 0.693 |
+| hybrid_en | 0.375 → 0.375 | 0.656 → 0.656 | 0.719 → 0.656 | 0.844 → 0.812 | 0.556 → 0.537 |
+| **dense_tr_bm25_en** | 0.375 → 0.375 | 0.719 → 0.594 | 0.781 → 0.688 | 0.844 → 0.781 | 0.563 → 0.521 |
 
-| Cevap eval | 5 makale | 18 makale |
+| Answer eval | 5 papers | 18 papers |
 |---|---|---|
-| Doğru reddetme | 4/4 | 4/4 |
-| Cevaplanan / kısmi / reddedilen (16) | 13 / 0 / 3 | 10 / 1 / 5 |
-| Doğru (elle) | 10 | 9 |
-| Gecikme (ortanca) | 8,2 sn | 7,3 sn |
+| Correct refusal | 4/4 | 4/4 |
+| Answered / partial / refused (16) | 13 / 0 / 3 | 10 / 1 / 5 |
+| Correct (by hand) | 10 | 9 |
+| Latency (median) | 8.2 s | 7.3 s |
 
-- **Yorum:**
-  - **Gerileme beklenen yönde ve büyüklükte:** Varsayılan varyantta R@5 −0,09 (16 soruda ~1,5 soru). 5 makalelik sonuçlar iyimsermiş; derlemi büyütmenin amacı bunu görmekti.
-  - **Kardeş makale etkisi (q05):** mE5 de "query:/passage:" öneklerini anlatıyor. Onun chunk'ları E5'in 4. sayfasını bağlamdan itti; soru E5'i sorduğu için model doğru şekilde reddetti. Yeni eval soruları bu etkiyi bilinçli olarak ölçmeli (kardeş çiftler).
-  - **"Yok" soruları hâlâ geçerli:** q19'da bağlama mE5 chunk'ları, q18'de Mistral'in lisans chunk'ı girdi; model ikisinde de doğru şekilde reddetti.
-  - **bm25_en'nin R@1'i arttı** (0,469 → 0,594). Olası açıklama, idf'in derleme bağlı olması: kelimelerin ayırt ediciliği değişti. Bu bir tahmin, ölçülmedi.
-  - **Varyant kararı (D32) değişmedi:** 16 soruda farklar hâlâ birkaç soruluk; yeniden karar 40–60 soruluk eval setiyle verilecek.
+- **Interpretation:**
+  - **The regression has the expected direction and size:** In the default variant R@5 −0.09 (~1.5 questions out of 16). The 5-paper results were optimistic; seeing this was the point of growing the corpus.
+  - **Sibling-paper effect (q05):** mE5 also describes the "query:/passage:" prefixes. Its chunks pushed E5's page 4 out of the context; since the question asks about E5, the model correctly refused. New eval questions should measure this effect deliberately (sibling pairs).
+  - **The "absent" questions are still valid:** mE5 chunks entered the context in q19, Mistral's license chunk in q18; the model correctly refused in both.
+  - **bm25_en's R@1 rose** (0.469 → 0.594). A possible explanation is that idf depends on the corpus: the discriminative power of the words changed. This is a guess, not measured.
+  - **The variant decision (D32) did not change:** on 16 questions the differences are still a few questions; the decision will be made again with a 40–60 question eval set.
 
-### D35. Eval sorularının doğrulanması: elle değil, kanıtla
-- **Durum:** İlk 20 soru elle, PDF'e bakılarak doğrulandı. Set 40–60 soruya büyürken kalan soruları elle kontrol etmek istemedim. Ama taslakları Claude yazıyor; hiç kontrol edilmezse eval, onun hatalarını "doğru cevap" diye kabul eder. Sistem doğru cevap verse bile yanlış sayılabilir.
-- **Değerlendirilen seçenekler:**
-  1. **Otomatik kanıt kontrolü.** Seçildi.
-  2. Kanıt kontrolü + her partide rastgele 1 sorunun elle kontrolü (örnekleme).
-  3. İkinci bir LLM'e kontrol ettirmek. Elendi: yerelde çalışabilecek modeller taslağı yazandan daha güvenilir bir hakem değil; ayrıca RAGAS hakemiyle iç içe geçer.
-- **Nasıl çalışıyor:**
-  - Elle doğrulanmamış (`verified: false`) her cevaplanabilir soru, **her kaynak sayfası için** o sayfanın ayrıştırılmış metninden birebir kopyalanmış bir alıntı taşır (`evidence`: paper, page, quote; en az 20 karakter).
-  - "Dokümanda yok" soruları, adı geçen belgede **hiç geçmemesi gereken** kelimeleri taşır (`absent_terms`).
-  - Şema bunu yükleme sırasında zorunlu kılıyor: Kanıtı olmayan doğrulanmamış bir soru yüklenemez, sessizce eval'e giremez.
-  - `eval/check_evidence.py` alıntıları sayfalarda, yok kelimelerini belgelerde arar. Büyük/küçük harf ve boşluk farkı yok sayılır; "İ" önce "i"ye çevrilir (Python'un `lower()` sorunu, D29).
-- **Neden Docling'in metniyle karşılaştırılıyor:** Alıntılar PDF'in kendisiyle değil, sistemin gördüğü ayrıştırılmış metinle karşılaştırılıyor. Docling'in yanlış okuduğu bir kelime alıntıda da aynı yanlışla geçer; eval sistemin gerçekte erişebildiği bilgiyi ölçmeli.
-- **Kontrolün kendisi test edildi:** Gerçek veride q21'in sayfası bilerek 2'den 3'e çevrildiğinde eksik alıntı raporlandı; q30'a makalede geçen bir kelime ("sliding window") eklendiğinde de yakalandı. Hiç başarısız olmayan bir kontrol, çalıştığını kanıtlamaz.
-- **Yakaladıkları:** Yanlış sayfa, yanlış belge, uydurulmuş ya da yanlış hatırlanmış alıntı, aslında cevaplanabilir olan "yok" sorusu.
-- **Yakalayamadıkları:**
-  - Doğru bir alıntıdan yanlış bir cevap çıkarılması (ör. q24 ve q25'teki çıkarma işlemleri).
-  - Belirsiz yazılmış sorular.
-  - Bu, elle doğrulamaya göre daha zayıf bir güvence; sonuç dosyalarına yazılıyor (`verified_by_human`, `verified_by_evidence`).
-- **Sınır:** Kontrol `data/parsed/` gerektirdiği için CI'da çalışmıyor (PDF'ler git'te yok, D9). CI yalnızca şemayı, yani kanıtın var olduğunu doğruluyor; alıntıların sayfalarda gerçekten geçtiğini yerel kontrol doğruluyor.
-- **Çeviriler:** Yeni soruların çevirileri elle kontrol edilmedi (`reviewed: false`). Ölçüm zaten ham çeviriyle yapılıyor (D32). Bilinen iki çeviri hatası:
-  - q26: "ilk şekil" çevrilmemiş.
-  - q30: cümle anlam olarak bozuk.
-  - q32: karşılaştırmanın yönü ters çevrilmiş (pypdfium ↔ Docling'in kendi arka ucu).
-  - q37: "yer kaplama" (space footprint) yerine "poor coverage" yazılmış.
-  - **q42: çeviri yerine uydurma.** Model soruyu çevirmedi; olmayan bir cevap yazdı: "ARES evaluates a RAG system by measuring three things: Recall@100, Precision@100, and Retrieval Quality." Dense kol Türkçe soruyla çalıştığı için doğru sayfa yine 2. sırada geldi (D32'deki "Türkçe kol sigorta" gerekçesi), ama BM25'e makalede olmayan terimler gitti. Guardrail adayı (G2): Çeviri soru biçiminde mi, uzunluğu orijinale yakın mı?
-- **Son durum (7b):** 49 soru.
-  - Türlere göre: 15 tek sayfa, 10 tablo, 8 şekil, 8 karşılaştırma, 8 yok.
-  - İfade biçimine göre: 22 term, 15 paraphrase, 12 inference.
-  - Doğrulama: 20'si elle, 29'u kanıtla; kanıt kontrolü 0 hata.
-  - Hızlı eval (`dense_tr_bm25_en`, e5-small, 18 makale, 41 cevaplanabilir soru):
+### D35. Verifying the eval questions: with evidence, not by hand
+- **Situation:** The first 20 questions were verified by hand, looking at the PDF. As the set grew to 40–60 questions, I did not want to check the rest by hand. But Claude writes the drafts; without any check, the eval would accept its mistakes as "the right answer". The system could be counted wrong even when it answers correctly.
+- **Options considered:**
+  1. **An automatic evidence check.** Chosen.
+  2. Evidence check + a hand check of one random question per batch (sampling).
+  3. Having a second LLM check it. Rejected: models that can run locally are not more reliable judges than the one writing the drafts; it would also get entangled with the RAGAS judge.
+- **How it works:**
+  - Every answerable question not verified by hand (`verified: false`) carries, **for each source page**, a quote copied verbatim from that page's parsed text (`evidence`: paper, page, quote; at least 20 characters).
+  - "Not in the document" questions carry words that **must not appear at all** in the named document (`absent_terms`).
+  - The schema enforces this at load time: an unverified question without evidence cannot be loaded and cannot silently enter the eval.
+  - `eval/check_evidence.py` searches for the quotes on the pages and for the absent words in the documents. Case and whitespace differences are ignored; "İ" is first converted to "i" (Python's `lower()` problem, D29).
+- **Why compare with Docling's text:** The quotes are compared not with the PDF itself but with the parsed text the system sees. A word Docling misreads appears with the same error in the quote; the eval should measure the information the system can actually reach.
+- **The check itself was tested:** On real data, when q21's page was deliberately changed from 2 to 3, a missing quote was reported; when a word that appears in the paper ("sliding window") was added to q30, it was caught too. A check that never fails does not prove it works.
+- **What it catches:** a wrong page, a wrong document, an invented or misremembered quote, a "not in the document" question that is actually answerable.
+- **What it cannot catch:**
+  - A wrong answer derived from a correct quote (e.g. the subtractions in q24 and q25).
+  - Ambiguously worded questions.
+  - This is a weaker guarantee than checking by hand; it is written into the result files (`verified_by_human`, `verified_by_evidence`).
+- **Limit:** The check needs `data/parsed/`, so it does not run in CI (the PDFs are not in git, D9). CI only validates the schema, i.e. that the evidence exists; the local check verifies that the quotes really appear on the pages.
+- **Translations:** The translations of the new questions were not checked by hand (`reviewed: false`). The measurement uses the raw translation anyway (D32). Known translation errors:
+  - q26: "ilk şekil" (the first figure) was not translated.
+  - q30: the sentence is broken in meaning.
+  - q32: the direction of the comparison was reversed (pypdfium ↔ Docling's own backend).
+  - q37: "poor coverage" was written instead of "space footprint".
+  - **q42: an invention instead of a translation.** The model did not translate the question; it wrote a non-existent answer: "ARES evaluates a RAG system by measuring three things: Recall@100, Precision@100, and Retrieval Quality." Since the dense branch works with the Turkish question, the right page still came at rank 2 (the "Turkish branch as insurance" rationale of D32), but terms that are not in the paper went to BM25. A guardrail candidate (G2): is the translation in question form, is its length close to the original?
+- **Final state (7b):** 49 questions.
+  - By type: 15 single-page, 10 table, 8 figure, 8 comparison, 8 absent.
+  - By wording: 22 term, 15 paraphrase, 12 inference.
+  - Verification: 20 by hand, 29 by evidence; evidence check 0 errors.
+  - Fast eval (`dense_tr_bm25_en`, e5-small, 18 papers, 41 answerable questions):
 
     | | n | R@5 | MRR |
     |---|---|---|---|
-    | Tümü | 41 | 0,671 | 0,491 |
-    | `term` | 16 | 0,750 | 0,524 |
-    | `paraphrase` | 14 | 0,607 | 0,375 |
-    | `inference` | 11 | 0,636 | 0,591 |
-    | Şekil | 8 | 0,500 | 0,192 (R@1 = 0) |
-    | Tablo | 10 | 1,000 | 0,853 |
-    | Karşılaştırma | 8 | 0,438 | 0,455 |
-- **Etiket düzeltmesi:** `eval.check_phrasing` q34 için "value, vectors" uyarısı verdi. Haklıydı: "anahtar ve değer vektörleri" makalenin kendi terimi; etiket `paraphrase`'den `term`'e çevrildi. Sıradan kelimelerden kaynaklanan uyarılar (q21 "store", q22 "limit", q37 "vectors", q38 "stage") bilerek bırakıldı. Eşik, uyarı çıkmasın diye ayarlanmadı.
+    | All | 41 | 0.671 | 0.491 |
+    | `term` | 16 | 0.750 | 0.524 |
+    | `paraphrase` | 14 | 0.607 | 0.375 |
+    | `inference` | 11 | 0.636 | 0.591 |
+    | Figure | 8 | 0.500 | 0.192 (R@1 = 0) |
+    | Table | 10 | 1.000 | 0.853 |
+    | Comparison | 8 | 0.438 | 0.455 |
+- **Label fix:** `eval.check_phrasing` warned "value, vectors" for q34. It was right: "anahtar ve değer vektörleri" (key and value vectors) is the paper's own term; the label was changed from `paraphrase` to `term`. Warnings caused by ordinary words (q21 "store", q22 "limit", q37 "vectors", q38 "stage") were left on purpose. The threshold was not tuned to make the warnings go away.
 
-### D36. 49 soruluk cevap eval'i (baseline): tablolarda iki farklı hata
-- **Kurulum:** `dense_tr_bm25_en`, e5-small, 18 makale, reranker yok, qwen3:4b-instruct, bağlamda 5 chunk, Apple M4.
-- **Otomatik sayımlar:**
-  - Doğru reddetme: **8/8**. Tuzak sorular dahil: q30 Mistral'in eğitim verisi, q40 Self-Consistency'de GPT-4, q48 vLLM'in Apple'da çalışması, q49 GraphRAG'in RAPTOR'la karşılaştırılması.
-  - 41 cevaplanabilir sorudan: 30 cevap, 2 kısmi, 9 ret.
-  - Gecikme (ortanca): 8,5 sn.
-  - "Uydurma etiket" uyarısı 2 soruda (q26, q47); q47'de yalnızca bölüm numarası farklı (§4.2 yerine §4).
-- **Tekrarlanabilirlik:** q01–q20'nin 20 cevabı, aynı derlemdeki önceki koşuyla birebir aynı.
-- **Doğruluk** (elle, beklenen cevapla karşılaştırarak, tek koşu): **24/41** (%59).
-  - Eski 16 soru: 9 doğru.
-  - Yeni 25 soru: 15 doğru.
-    - Doğru: q22, q23, q24, q27, q28, q29, q34, q35, q36, q37, q38, q41, q42, q43, q47.
-    - Yanlış ya da reddedilen: q21, q25, q26, q31, q32, q33, q39, q44, q45, q46.
-  - Kardeş makale testleri geçti: q38'de mE5'in 1 milyar çifti doğru, E5'in CCPairs'i ile karışmadı; q42'de ARES'in üç ölçütü doğru, Ragas ile karışmadı.
-- **Türlere göre doğru cevap:**
+### D36. The 49-question answer eval (baseline): two different errors in tables
+- **Setup:** `dense_tr_bm25_en`, e5-small, 18 papers, no reranker, qwen3:4b-instruct, 5 chunks of context, Apple M4.
+- **Automatic counts:**
+  - Correct refusal: **8/8**. Including the trap questions: q30 Mistral's training data, q40 GPT-4 in Self-Consistency, q48 running vLLM on Apple, q49 comparing GraphRAG with RAPTOR.
+  - Of 41 answerable questions: 30 answers, 2 partial, 9 refusals.
+  - Latency (median): 8.5 s.
+  - "Invented label" warning on 2 questions (q26, q47); in q47 only the section number differs (§4 instead of §4.2).
+- **Reproducibility:** The 20 answers of q01–q20 are exactly the same as in the previous run on the same corpus.
+- **Correctness** (by hand, against the expected answer, single run): **24/41** (59%).
+  - The old 16 questions: 9 correct.
+  - The new 25 questions: 15 correct.
+    - Correct: q22, q23, q24, q27, q28, q29, q34, q35, q36, q37, q38, q41, q42, q43, q47.
+    - Wrong or refused: q21, q25, q26, q31, q32, q33, q39, q44, q45, q46.
+  - The sibling-paper tests passed: in q38 mE5's 1 billion pairs are correct and not mixed up with E5's CCPairs; in q42 ARES's three measures are correct and not mixed up with Ragas.
+- **Correct answers by type:**
 
-| Tür | Doğru | Arama R@5 |
+| Type | Correct | Search R@5 |
 |---|---|---|
-| Tablo | **2/10** | **1,000** |
-| Şekil | 6/8 | 0,500 |
+| Table | **2/10** | **1.000** |
+| Figure | 6/8 | 0.500 |
 
-  - Tablolarda arama "her şeyi buluyor" ama cevaplar en kötü. Şekillerde arama en zayıf ama cevaplar iyi: Şekli anlatan metin paragrafları çoğu zaman yetiyor (q27, q35).
-- **Tablo hatalarının iki nedeni** (6 yeni tablo sorusu, kanıt alıntılarının bağlamda olup olmadığına bakılarak):
-  - **A) Chunk düzeyinde arama (3 soru: q25, q31, q44).** Doğru sayfa bağlamda, ama gereken satırlar yok. Tablo satır gruplarına bölünüyor; q25'te Mistral'in satırı bağlamda, karşılaştırılacak Llama 2 13B satırı başka bir parçada kalmış. Sayfa düzeyindeki Recall bunu isabet sayıyor; D28'deki "doğru sayfa ≠ doğru chunk" uyarısının ölçülmüş hâli.
-  - **B) LLM'in tablo okuması (3 soru: q32, q33, q45).** Gereken satırlar bağlamda, ama model reddediyor (q32, q45) ya da yanlış satırı okuyor (q33: BM25 satırı yerine SBERT satırı).
-- **Sonuçlar:**
-  1. **Kanıt alıntıları chunk düzeyinde bir ölçüt sağlıyor.** Elle doğrulanmamış her soruda, cevabı içeren cümleler biliniyor. "Getirilen chunk'lar kanıt alıntılarının ne kadarını içeriyor?" (evidence recall) LLM'siz, hızlı eval'e eklenebilir. Bu, D28'den beri açık olan "chunk düzeyinde ölçüt" sorusunun cevabı.
-  2. **A için çözüm adayları:** Tablo parçalarına başlık satırı zaten tekrarlanıyor. Bir parça gelince aynı tablonun komşu parçalarını da bağlama eklemek ("parent document" fikri) ya da küçük tabloları hiç bölmemek denenebilir.
-  3. **B için çözüm adayları:** Daha büyük model (Aşama 9) ya da tabloyu satır satır "anahtar: değer" metnine çevirmek. Ayrıca G1'deki tablo okuma aracı.
-  4. Hepsi ölçülerek denenmeli; önce ölçüt (1).
+  - In tables, search "finds everything" but the answers are the worst. In figures, search is the weakest but the answers are good: the text paragraphs describing the figure are often enough (q27, q35).
+- **Two causes of the table errors** (6 new table questions, checked by whether the evidence quotes were in the context):
+  - **A) Chunk-level search (3 questions: q25, q31, q44).** The right page is in the context, but the needed rows are not. The table is split into row groups; in q25 Mistral's row is in the context, but the Llama 2 13B row it must be compared with stayed in another piece. Page-level Recall counts this as a hit; the measured form of D28's "right page ≠ right chunk" warning.
+  - **B) The LLM's table reading (3 questions: q32, q33, q45).** The needed rows are in the context, but the model refuses (q32, q45) or reads the wrong row (q33: the SBERT row instead of the BM25 row).
+- **Conclusions:**
+  1. **The evidence quotes provide a chunk-level measure.** For every question not verified by hand, the sentences containing the answer are known. "How much of the evidence quotes do the retrieved chunks contain?" (evidence recall) can be added to the LLM-free fast eval. This answers the "chunk-level measure" question open since D28.
+  2. **Candidate fixes for A:** The header row is already repeated in table pieces. When a piece is retrieved, adding the neighboring pieces of the same table to the context (the "parent document" idea), or not splitting small tables at all, could be tried.
+  3. **Candidate fixes for B:** A larger model (Phase 9) or turning the table into "key: value" text row by row. Also a table reading tool in G1.
+  4. All should be tried with measurements; the measure (1) first.
 
-### D37. Chunk düzeyinde ölçüt (evidence recall) ve hızlı eval ile cevap zinciri arasındaki fark
-- **Ölçüt:** Kanıt alıntısı olan 25 cevaplanabilir soruda iki ölçüt:
-  - `evidence_recall@k`: Sorunun kanıt alıntılarından kaçı ilk k chunk'ın metninde geçiyor?
-  - `evidence_complete@k`: Hepsi birlikte geçiyor mu?
-  - İkincisi karşılaştırma ve iki satırlık tablo soruları için gerekli; tek parça cevap için yetmez.
-  - LLM'siz; hızlı eval'e eklendi. Cevap eval'inde her soruya `evidence_in_context` yazılıyor.
-- **Ölçütün güvenilirliği:** Bir alıntı iki chunk'a bölünmüşse hiçbir zaman bulunamaz. `eval.check_evidence` bunu sayıyor: 0 alıntı bölünmüş.
-- **Sonuç** (`dense_tr_bm25_en`, e5-small, 18 makale, k=5):
+### D37. A chunk-level measure (evidence recall) and the difference between the fast eval and the answer chain
+- **Measure:** Two measures on the 25 answerable questions that have evidence quotes:
+  - `evidence_recall@k`: how many of the question's evidence quotes appear in the text of the top k chunks?
+  - `evidence_complete@k`: do all of them appear together?
+  - The second is needed for comparison questions and two-row table questions; one piece of the answer is not enough for them.
+  - No LLM; added to the fast eval. In the answer eval, `evidence_in_context` is written for every question.
+- **Reliability of the measure:** If a quote is split across two chunks, it can never be found. `eval.check_evidence` counts this: 0 quotes are split.
+- **Result** (`dense_tr_bm25_en`, e5-small, 18 papers, k=5):
 
-| | Sayfa R@5 (41 soru) | Evidence recall@5 (25) | Evidence complete@5 |
+| | Page R@5 (41 questions) | Evidence recall@5 (25) | Evidence complete@5 |
 |---|---|---|---|
-| Tümü | 0,671 | 0,540 | 0,400 |
-| Tek sayfa | 0,667 | 0,389 | 0,333 |
-| Tablo | 1,000 | 0,917 | 0,833 |
-| Şekil | 0,500 | 0,400 | 0,400 |
-| Karşılaştırma | 0,438 | 0,500 | **0,000** |
+| All | 0.671 | 0.540 | 0.400 |
+| Single page | 0.667 | 0.389 | 0.333 |
+| Table | 1.000 | 0.917 | 0.833 |
+| Figure | 0.500 | 0.400 | 0.400 |
+| Comparison | 0.438 | 0.500 | **0.000** |
 
-  - İki ölçüt farklı soru kümelerinde hesaplanıyor; doğrudan karşılaştırma yaklaşık.
-  - Tek sayfa sorularında doğru sayfa %67, cevabı içeren cümle %39 geliyor.
-  - Karşılaştırma sorularının hiçbirinde iki makalenin kanıtı birlikte ilk 5'e girmiyor (çeşitlilik sorunu, D33).
-- **Varyant karşılaştırması** (evidence recall@5 / complete@5):
+  - The two measures are computed on different sets of questions; a direct comparison is approximate.
+  - In single-page questions the right page arrives 67% of the time, the sentence containing the answer 39%.
+  - In none of the comparison questions do the two papers' evidence enter the top 5 together (the diversity problem, D33).
+- **Variant comparison** (evidence recall@5 / complete@5):
 
-| Varyant | Recall@5 | Complete@5 | Not |
+| Variant | Recall@5 | Complete@5 | Note |
 |---|---|---|---|
-| `dense_tr_bm25_en` | 0,540 | 0,400 | |
-| `dense` | 0,407 | 0,240 | Şekillerde 0 |
-| `bm25_en` | 0,353 | 0,280 | |
+| `dense_tr_bm25_en` | 0.540 | 0.400 | |
+| `dense` | 0.407 | 0.240 | 0 on figures |
+| `bm25_en` | 0.353 | 0.280 | |
 
-  - Hibritin üstünlüğü chunk düzeyinde de geçerli.
-- **Bulunan ölçüm tutarsızlığı:**
-  - Hızlı eval retriever'ı k=10 ile kuruyor (her kol 10 sonuç, RRF, sonra ilk 5'e bakılıyor). Cevap zinciri ise k=5 ile (her kol 5 sonuç).
-  - RRF puanı bir chunk'ın diğer listede de olup olmamasına bağlı; bu yüzden iki kurulumun "ilk 5"i farklı.
-  - Örnek: q31'in ve q44'ün gereken satırları hızlı eval'de ilk 5'te (1/1, 3/3), cevap eval'inde LLM'in bağlamında yoktu (D36).
-  - Yani şimdiye kadarki R@5 değerleri, LLM'e giden 5 chunk'ı tam olarak ölçmüyordu. (Tek motorlu varyantlarda fark yok; ilk 5 aynı.)
-- **Önerilen düzeltme (ölçülecek):** Kol derinliğini k'dan ayırmak (ör. her kol 20 sonuç, birleştirmeden sonra k). Hızlı eval ile cevap zinciri aynı derinliği kullanır, ölçülen ile LLM'in gördüğü aynı olur. Derin listelerde RRF'nin uzlaşma sinyali de daha güçlü.
+  - The advantage of hybrid also holds at chunk level.
+- **A measurement inconsistency found:**
+  - The fast eval builds the retriever with k=10 (each branch 10 results, RRF, then the top 5 are checked). The answer chain uses k=5 (each branch 5 results).
+  - The RRF score depends on whether a chunk is also in the other list; so the two setups' "top 5" differ.
+  - Example: the needed rows of q31 and q44 were in the top 5 in the fast eval (1/1, 3/3), but not in the LLM's context in the answer eval (D36).
+  - So the R@5 values so far did not measure exactly the 5 chunks given to the LLM. (No difference for single-engine variants; their top 5 is the same.)
+- **Proposed fix (to be measured):** Separate the branch depth from k (e.g. each branch 20 results, k after fusion). The fast eval and the answer chain use the same depth, so what is measured equals what the LLM sees. With deep lists, RRF's agreement signal is also stronger.
 
-### D38. Kol derinliği 20: LLM'e giden kanıt arttı, doğru cevap sayısı değişmedi
-- **Değişiklik:** `RETRIEVAL_DEPTH` (varsayılan 20). Her kol 20 sonuç getiriyor, RRF birleştiriyor, sonuç k'ya kesiliyor. Reranker açıkken derinlik en az aday sayısı kadar.
-  - Tek kollu varyantlarda sonuç değişmiyor.
-  - Çok kollu varyantların sonuç dosyası adında `_depth20` var.
-- **Neden:** Hızlı eval (k=10) ile cevap zinciri (k=5) farklı "ilk 5" görüyordu (D37). Artık ikisi de aynı derinliği kullanıyor; hızlı eval LLM'in gördüğü bağlamı ölçüyor.
-- **Açıklamanın doğrulanması:** Cevap zincirinin eski kurulumu (k=5, derinlik 5) yeniden çalıştırıldı. q31 ve q44'ün satırları bağlamda yok; D36'daki cevap eval'iyle birebir aynı.
-- **Hızlı eval** (`dense_tr_bm25_en`, k=10, 41 cevaplanabilir / 25 kanıtlı soru):
+### D38. Branch depth 20: more evidence reaches the LLM, the number of correct answers did not change
+- **Change:** `RETRIEVAL_DEPTH` (default 20). Each branch returns 20 results, RRF fuses them, the result is cut to k. With a reranker on, the depth is at least the number of candidates.
+  - Single-branch variants do not change.
+  - Result files of multi-branch variants have `_depth20` in their name.
+- **Why:** The fast eval (k=10) and the answer chain (k=5) saw a different "top 5" (D37). Now both use the same depth; the fast eval measures the context the LLM sees.
+- **Verifying the explanation:** The old setup of the answer chain (k=5, depth 5) was rerun. The rows of q31 and q44 are not in the context; exactly the same as the answer eval in D36.
+- **Fast eval** (`dense_tr_bm25_en`, k=10, 41 answerable / 25 questions with evidence):
 
-| Derinlik | Sayfa R@5 | R@10 | MRR | Evidence recall@5 | Evidence complete@5 |
+| Depth | Page R@5 | R@10 | MRR | Evidence recall@5 | Evidence complete@5 |
 |---|---|---|---|---|---|
-| 10 | 0,671 | 0,768 | 0,491 | 0,540 | 0,400 |
-| **20** | 0,768 | 0,866 | 0,509 | **0,587** | **0,440** |
-| 50 | 0,780 | 0,878 | 0,520 | 0,533 | 0,360 |
+| 10 | 0.671 | 0.768 | 0.491 | 0.540 | 0.400 |
+| **20** | 0.768 | 0.866 | 0.509 | **0.587** | **0.440** |
+| 50 | 0.780 | 0.878 | 0.520 | 0.533 | 0.360 |
 
-  - Derinlik 20 ölçümden önce seçilmişti. 50 sayfa düzeyinde biraz daha iyi, ama chunk düzeyinde kötü: daha derin listeler daha çok gürültü de getiriyor.
-  - Hızlı eval k=10 kullandığı için "derinlik 5" ölçülemedi (`max(depth, k)`); bu karşılaştırma doğrudan cevap zinciriyle yapıldı.
-- **Cevap eval** (qwen3:4b-instruct, bağlamda 5 chunk, Apple M4):
+  - Depth 20 was chosen before the measurement. 50 is slightly better at page level but worse at chunk level: deeper lists also bring more noise.
+  - Since the fast eval uses k=10, "depth 5" could not be measured (`max(depth, k)`); that comparison was made directly with the answer chain.
+- **Answer eval** (qwen3:4b-instruct, 5 chunks of context, Apple M4):
 
-| | Derinlik 5 (D36) | Derinlik 20 |
+| | Depth 5 (D36) | Depth 20 |
 |---|---|---|
-| LLM bağlamında kanıt: recall / complete | 0,447 / 0,280 | **0,587 / 0,440** |
-| Doğru reddetme | 8/8 | 8/8 |
-| Doğru cevap (elle) | 24/41 | **24/41** |
-| Gecikme (ortanca) | 8,5 sn | 10,1 sn |
+| Evidence in the LLM's context: recall / complete | 0.447 / 0.280 | **0.587 / 0.440** |
+| Correct refusal | 8/8 | 8/8 |
+| Correct answers (by hand) | 24/41 | **24/41** |
+| Latency (median) | 8.5 s | 10.1 s |
 
-  - Değişen sorular:
-    - Kazanılan: q02, q46.
-    - Kaybedilen: q11, q13 (reddediyor; q13'te kaynak bağlamdan düştü).
-  - 49 cevabın 29'u değişti; 20'si aynı.
-  - Gecikme artışının nedeni ölçülmedi (bağlam yine 5 chunk).
-- **Sonuç: darboğaz artık LLM'in okuması.**
-  - q44: Gereken 3 satırın üçü de bağlamda, model yine "ReAct daha iyi" diyor (27,4 < 29,4).
-  - q33: İki satır da bağlamda, model yine SBERT satırını okuyor.
-  - Arama tarafındaki iyileştirmeler 4B modelle cevaba yansımıyor. Daha büyük model (Aşama 9) ya da tabloları satır satır metne çevirmek (D36) ölçülecek.
-- **Karar:** Derinlik 20 kalıyor. Gerekçeler:
-  1. Ölçüm doğruluğu: hızlı eval ile LLM'in bağlamı aynı.
-  2. Chunk düzeyinde gerçek kazanç.
-  3. Cevaplarda kayıp yok.
-- **Yan gözlem:** q01'in cevabında Çince bir kelime var ("检索" = retrieval). Qwen modeli zaman zaman Çince token sızdırıyor.
+  - Questions that changed:
+    - Gained: q02, q46.
+    - Lost: q11, q13 (refuses; in q13 the source dropped out of the context).
+  - 29 of the 49 answers changed; 20 stayed the same.
+  - The cause of the latency increase was not measured (the context is still 5 chunks).
+- **Conclusion: the bottleneck is now the LLM's reading.**
+  - q44: All 3 needed rows are in the context, yet the model says "ReAct is better" (27.4 < 29.4).
+  - q33: Both rows are in the context, yet the model reads the SBERT row.
+  - Improvements on the search side do not show in the answers with the 4B model. A larger model (Phase 9) or turning tables into text row by row (D36) will be measured.
+- **Decision:** Depth 20 stays. Reasons:
+  1. Measurement accuracy: the fast eval and the LLM's context are the same.
+  2. A real gain at chunk level.
+  3. No loss in the answers.
+- **Side observation:** q01's answer contains a Chinese word ("检索" = retrieval). The Qwen model occasionally leaks Chinese tokens.
 
-### D39. Tam eval: RAGAS + yerel hakem (gemma3:12b); faithfulness doğruluk değildir
-- **Hakem seçimi:** `gemma3:12b` (Ollama, 4-bit, 8,2 GB), temperature 0.
-  - Gerekçeler:
-    - Bilgisayarın 16 GB belleğine sığıyor.
-    - Çok dilli: Türkçe cevapları İngilizce bağlamla karşılaştırabiliyor.
-    - Cevap modelinden (Qwen) farklı aileden: LLM hakemlerin kendi ailesinin çıktısını kayırma eğilimi (self-preference bias) var.
-    - "Thinking" modu yok (D27).
-  - Elenenler: qwen2.5:14b (aynı aile), phi4 (ağırlıkla İngilizce), mistral-nemo.
-  - Adaylar ve boyutlar Ollama model sayfalarından kontrol edildi.
-- **RAGAS paketi:** 0.4.4, ayrı bir `eval` bağımlılık grubunda (CI ve uygulama kurmuyor). Tam eval `uv run --group eval python -m eval.full <cevap dosyası>`.
-  - **Bağımlılık bedeli 1:** RAGAS `langchain-community`'ye bağımlı. Bizim kodumuz onu import etmiyor; uygulama imajına girmiyor (D29'daki kural yalnızca bizim kodumuz için).
-  - **Bağımlılık bedeli 2:** RAGAS'ın kullandığı instructor (`jiter<0.15`) yüzünden `openai` paketi 3.58'den 3.3'e indi. uv tek bir kilit dosyası tuttuğu için bu uygulamayı da etkiliyor. Testler, doğrudan LLM çağrısı ve uçtan uca soru sorunsuz. İleride `langchain-openai` daha yeni bir `openai` isterse çakışabilir.
-  - **Bakım:** 0.4.3 ile 0.4.4 arasında 10 ay var.
-- **RAGAS içeride ne yapıyor** (`ragas/metrics/collections`, kaynak kodundan):
+### D39. Full eval: RAGAS + a local judge (gemma3:12b); faithfulness is not correctness
+- **Choice of judge:** `gemma3:12b` (Ollama, 4-bit, 8.2 GB), temperature 0.
+  - Reasons:
+    - It fits in the computer's 16 GB of memory.
+    - Multilingual: it can compare Turkish answers with an English context.
+    - From a different family than the answering model (Qwen): LLM judges tend to favor outputs of their own family (self-preference bias).
+    - No "thinking" mode (D27).
+  - Rejected: qwen2.5:14b (same family), phi4 (mostly English), mistral-nemo.
+  - Candidates and sizes were checked on the Ollama model pages.
+- **RAGAS package:** 0.4.4, in a separate `eval` dependency group (CI and the application do not install it). Full eval: `uv run --group eval python -m eval.full <answers file>`.
+  - **Dependency cost 1:** RAGAS depends on `langchain-community`. Our code does not import it; it does not go into the application image (the rule in D29 is only for our code).
+  - **Dependency cost 2:** Because of instructor (`jiter<0.15`), which RAGAS uses, the `openai` package went down from 3.58 to 3.3. Since uv keeps a single lock file, this also affects the application. Tests, direct LLM calls and end-to-end questions work. If `langchain-openai` ever requires a newer `openai`, they may conflict.
+  - **Maintenance:** 10 months between 0.4.3 and 0.4.4.
+- **What RAGAS does inside** (`ragas/metrics/collections`, from the source code):
   - **Faithfulness:**
-    1. Hakem cevabı atomik iddialara bölüyor.
-    2. Hakem her iddia için bağlamdan çıkarılabilir mi diye karar veriyor (NLI).
-    3. Puan = desteklenen iddia / tüm iddialar. İddia yoksa (ret cevabı) `NaN`; retler bu yüzden puanlanmıyor, kendi metriğimizle ölçülüyor (8/8).
+    1. The judge splits the answer into atomic claims.
+    2. The judge decides for each claim whether it can be inferred from the context (NLI).
+    3. Score = supported claims / all claims. With no claims (a refusal) it is `NaN`; so refusals are not scored and are measured with our own metric (8/8).
   - **Answer relevancy:**
-    1. Hakem cevaba bakıp "bu cevap hangi soruya verilmiş?" sorusunu yazıyor ve kaçamak (noncommittal) cevapları işaretliyor.
-    2. Puan = üretilen soru ile gerçek soru arasındaki kosinüs benzerliği (e5, `query:` önekiyle); kaçamak cevapta 0.
-    3. RAGAS bunu `strictness` kez aynı prompt'la soruyor; temperature 0'da sorular aynı çıkacağı için `strictness=1`.
-- **Bulunan hata: kaynak etiketi cezası.**
-  - İlk denemede hakeme chunk'ların düz metni verildi. Hakem, cevaptaki `[bge_m3, s.7, §4.2]` etiketini ayrı bir iddia olarak çıkardı ve bağlamda bulamadığı için "desteklenmiyor" dedi. Doğru bir cevap (q03) 0,67 aldı.
-  - Kaynak gösteren her cevap haksız yere ceza alıyordu; yani projenin temel özelliği puanı düşürüyordu.
-  - **Düzeltme:** Hakeme bağlam, cevap modelinin gördüğü biçimde (`format_docs`: etiket + metin) veriliyor. q02 ve q03 1,0'a çıktı; answer relevancy değişmedi (bağlam kullanmıyor). Testle sabitlendi.
-- **Sonuç** (derinlik 20 cevapları, D38; 30 cevap; 0 puanlanamayan; soru başına 97–270 sn, toplam ~1,5 saat, MacBook Air M4):
+    1. The judge looks at the answer, writes "which question was this answer given to?", and flags evasive (noncommittal) answers.
+    2. Score = cosine similarity between the generated question and the real question (e5, with the `query:` prefix); 0 for an evasive answer.
+    3. RAGAS asks this `strictness` times with the same prompt; at temperature 0 the questions come out the same, so `strictness=1`.
+- **Bug found: the citation label penalty.**
+  - In the first try, the judge was given the plain text of the chunks. The judge extracted the `[bge_m3, s.7, §4.2]` label in the answer as a separate claim and, not finding it in the context, said "not supported". A correct answer (q03) got 0.67.
+  - Every answer that cites a source was penalized unfairly; the project's core feature was lowering the score.
+  - **Fix:** The judge gets the context in the form the answering model saw it (`format_docs`: label + text). q02 and q03 rose to 1.0; answer relevancy did not change (it does not use the context). Pinned with a test.
+- **Result** (depth-20 answers, D38; 30 answers; 0 not scored; 97–270 s per question, ~1.5 hours in total, MacBook Air M4):
 
 | | Faithfulness | Answer relevancy |
 |---|---|---|
-| Tümü (30) | **0,910** | **0,877** |
-| Elle "doğru" (24) | 0,944 | 0,881 |
-| Elle "yanlış" (6) | 0,770 | 0,860 |
+| All (30) | **0.910** | **0.877** |
+| "Correct" by hand (24) | 0.944 | 0.881 |
+| "Wrong" by hand (6) | 0.770 | 0.860 |
 
-- **RAGAS ile elle doğruluk karşılaştırması:**
-  - Faithfulness < 1 olan 7 cevaptan 3'ü gerçekten yanlış (q21, q39, q44); 4'ü doğru (q22, q24, q35, q43).
-  - Yanlış cevaplardan 3'ü faithfulness 1,0 aldı (q14, q26, q33).
-  - **Hakemin doğru yakaladığı örnek (q44):** "ReAct, CoT'den daha iyi" iddiası reddedildi, gerekçe doğru: "27,4 EM < 29,4 EM". Tabloyu 4B cevap modeli yanlış okudu, 12B hakem doğru okudu.
-  - **Hakemin yanıldığı örnek (q22):** "W = 4096 token" iddiası bağlamda açıkça yazıyor; hakem aynı paragraftaki 131K ve 16K sayılarına takılıp reddetti.
-  - **Faithfulness'ın tanım gereği kaçırdıkları:**
-    - q33: Model yanlış satırı okudu (BM25 yerine SBERT), ama yazdığı sayılar bağlamda var: "sadık ama yanlış".
-    - q14, q26: Bağlamdaki doğru ama soruyu cevaplamayan bilgiler.
-  - **Answer relevancy bu sette ayırt edici değil:** Tüm cevaplar 0,79–0,92 aralığında; yanlışlar da soruyla "ilgili".
-- **Sonuçlar:**
-  1. **Faithfulness doğruluğu değil, sadakati ölçer.** "Bağlamda olmayan bir şey söyledi mi?" sorusunu cevaplar; "doğru soruyu doğru cevapladı mı?" sorusunu cevaplamaz. Uydurmayı yakalamak için iyi, yanlış okumayı ya da yanlış satır seçmeyi yakalamak için değil.
-  2. **Hakem de hata yapar** (q22). Puanlar bir ölçüm aracıdır, gerçek değildir. Hakemin kendisi de örnekleme ile kontrol edilmeli.
-  3. **Doğruluk için referans gerekir:** Beklenen cevaplar elimizde. RAGAS'ın referanslı ölçütleri (ör. answer correctness / factual correctness) ya da beklenen cevapla karşılaştıran bir hakem prompt'u bir sonraki adım olabilir; aynı hakemle ölçülmeli.
-- **Süre:** 30 cevap ~1,5 saat. Bu yüzden tam eval CI'da değil, birleştirmeden önce yerelde çalışıyor (CLAUDE.md'deki iki katmanlı eval).
+- **RAGAS compared with correctness by hand:**
+  - Of the 7 answers with faithfulness < 1, 3 are really wrong (q21, q39, q44); 4 are correct (q22, q24, q35, q43).
+  - 3 of the wrong answers got faithfulness 1.0 (q14, q26, q33).
+  - **An example the judge caught correctly (q44):** the claim "ReAct is better than CoT" was rejected with the right reason: "27.4 EM < 29.4 EM". The 4B answering model misread the table, the 12B judge read it correctly.
+  - **An example where the judge was wrong (q22):** the claim "W = 4096 tokens" is written plainly in the context; the judge got stuck on the numbers 131K and 16K in the same paragraph and rejected it.
+  - **What faithfulness misses by definition:**
+    - q33: the model read the wrong row (SBERT instead of BM25), but the numbers it wrote are in the context: "faithful but wrong".
+    - q14, q26: information that is correct in the context but does not answer the question.
+  - **Answer relevancy does not discriminate on this set:** all answers are between 0.79 and 0.92; the wrong ones are also "relevant" to the question.
+- **Conclusions:**
+  1. **Faithfulness measures faithfulness, not correctness.** It answers "did it say something that is not in the context?"; it does not answer "did it answer the right question correctly?". Good for catching inventions, not for catching misreading or choosing the wrong row.
+  2. **The judge makes mistakes too** (q22). Scores are a measuring tool, not the truth. The judge itself should also be checked by sampling.
+  3. **Correctness needs a reference:** We have the expected answers. RAGAS's reference-based metrics (e.g. answer correctness / factual correctness) or a judge prompt that compares with the expected answer could be the next step; measured with the same judge.
+- **Time:** 30 answers ~1.5 hours. That is why the full eval does not run in CI but locally before merging (the two-layer eval in CLAUDE.md).
 
-### D40. Referanslı doğruluk: RAGAS AnswerAccuracy, elle etiketlerle %90 uyum
-- **Neden:** Faithfulness doğruluğu ölçmüyor; "sadık ama yanlış" cevaplara tam puan veriyor (D39, q33). Beklenen cevaplar elimizde olduğu için cevabı doğrudan onlarla karşılaştıran bir ölçüt eklendi.
-- **Değerlendirilen RAGAS ölçütleri** (kaynak kodundan):
-  - **AnswerAccuracy** (NVIDIA'nın çift hakem yaklaşımı): Hakem cevabı referansla karşılaştırıp 0 (uyuşmuyor), 2 (kısmen) ya da 4 (tam) diyor. İkinci bir prompt aynı işi cevap ile referansın yerleri değiştirilmiş olarak yapıyor. Puan = iki puanın ortalaması / 4. 0,25 ve 0,75, iki hakemin farklı karar verdiği durumlar. Soru başına 2 kısa çağrı. **Seçildi.**
-  - FactualCorrectness: Cevap ve referans iddialara bölünüp iki yönde karşılaştırılıyor. Elendi: beklenen cevaplarımız ayrıntılı, kısa ama doğru cevaplar recall yönünde haksız ceza alır.
-  - AnswerCorrectness: İddia düzeyinde F1 + embedding benzerliği. Elendi: benzerlik "konudan bahsetmeyi" ödüllendirir, q33 tipi hataları gizler.
-- **Tasarım:**
-  - Bütün cevaplanabilir sorular (41) puanlanıyor. Ret cevabı yanlış bir cevaptır; LLM'e sorulmadan 0 alıyor.
-  - "Dokümanda yok" soruları burada değil, ret oranıyla ölçülüyor.
-  - RAGAS, bozuk JSON'da yeniden deneyip sessizce `NaN` döndürüyor; bizim kodumuz `NaN`'ı sayıyor (bu koşuda 0).
-  - `--metrics answer_accuracy` ile yalnızca bu ölçüt çalışıyor: 41 soru 9 dakika (faithfulness ile birlikte ~1,5 saat).
-- **Sonuç** (derinlik 20 cevapları, gemma3:12b, Apple M4):
-  - Ortalama 0,433.
-  - Puan dağılımı: 0 → 11 soru, 0,25 → 4, 0,5 → 14, 0,75 → 9, 1,0 → 3.
+### D40. Reference-based correctness: RAGAS AnswerAccuracy, 90% agreement with hand labels
+- **Why:** Faithfulness does not measure correctness; it gives full marks to "faithful but wrong" answers (D39, q33). Since we have the expected answers, a measure comparing the answer directly with them was added.
+- **RAGAS metrics considered** (from the source code):
+  - **AnswerAccuracy** (NVIDIA's dual-judge approach): the judge compares the answer with the reference and says 0 (does not match), 2 (partly) or 4 (fully). A second prompt does the same job with the answer and the reference swapped. Score = average of the two / 4. 0.25 and 0.75 are cases where the two judges decided differently. 2 short calls per question. **Chosen.**
+  - FactualCorrectness: the answer and the reference are split into claims and compared in both directions. Rejected: our expected answers are detailed, so short but correct answers would be penalized unfairly on the recall side.
+  - AnswerCorrectness: claim-level F1 + embedding similarity. Rejected: similarity rewards "talking about the topic" and hides q33-type errors.
+- **Design:**
+  - All answerable questions (41) are scored. A refusal is a wrong answer; it gets 0 without asking the LLM.
+  - "Not in the document" questions are not measured here but with the refusal rate.
+  - On broken JSON, RAGAS retries and silently returns `NaN`; our code counts `NaN`s (0 in this run).
+  - With `--metrics answer_accuracy` only this measure runs: 41 questions in 9 minutes (~1.5 hours together with faithfulness).
+- **Result** (depth-20 answers, gemma3:12b, Apple M4):
+  - Mean 0.433.
+  - Score distribution: 0 → 11 questions, 0.25 → 4, 0.5 → 14, 0.75 → 9, 1.0 → 3.
 
-| "Doğru" eşiği | Hakeme göre doğru | Elle etiketlerle uyum |
+| "Correct" threshold | Correct by the judge | Agreement with hand labels |
 |---|---|---|
-| **≥ 0,5** (kısmen ya da tam) | 26 (elle: 24) | **37/41 (%90)** |
-| = 1,0 (tam) | 3 | 20/41 |
+| **≥ 0.5** (partly or fully) | 26 (by hand: 24) | **37/41 (90%)** |
+| = 1.0 (fully) | 3 | 20/41 |
 
-- **Faithfulness'ın kaçırdıklarını yakalıyor:** q33 (yanlış tablo satırı) 0,25, q26 0,25, q21 0,25. Faithfulness q33 ve q26'ya 1,0 vermişti.
-- **Ayrışmalar (≥ 0,5 eşiğinde, 4 soru):**
-  - q44, q39, q14: Hakem 0,5 verdi, elle "yanlış" saymıştım. Üçü de yarı doğru: q44'te en iyi yöntem doğru, "ReAct daha mı iyi?" yanlış; q39'da E5 kısmı doğru, Contriever kısmı eksik. Elle değerlendirmede karşılaştırma ve evet/hayır sorularında daha katı davranmışım.
-  - q23: Elle doğru, hakem < 0,5. Cevap doğru sonuca varıyor ama beklenen cevaptaki "~100B parametre" bilgisini atlıyor.
-- **Eşik seçimi:** Sonuçlara bakıldıktan sonra seçildi. Ama yalnızca iki doğal seçenek karşılaştırıldı ("kısmen veya daha iyi" ve "tam"); uyumu artırmak için ara değerler denenmedi.
-  - "= 1,0" kullanışsız: NVIDIA prompt'u "bütün sayılar ve terimler eşdeğer" diyor; ayrıntılı referanslarımız yüzünden doğru cevapların çoğu 0,5–0,75 alıyor.
-- **Türlere göre ortalama:**
+- **It catches what faithfulness misses:** q33 (wrong table row) 0.25, q26 0.25, q21 0.25. Faithfulness had given q33 and q26 1.0.
+- **Disagreements (at the ≥ 0.5 threshold, 4 questions):**
+  - q44, q39, q14: the judge gave 0.5, I had counted them "wrong" by hand. All three are half right: in q44 the best method is right, "is ReAct better?" is wrong; in q39 the E5 part is right, the Contriever part is missing. In my hand evaluation I was stricter on comparison and yes/no questions.
+  - q23: correct by hand, judge < 0.5. The answer reaches the right conclusion but skips the "~100B parameters" information in the expected answer.
+- **Choice of threshold:** Chosen after looking at the results. But only the two natural options were compared ("partly or better" and "fully"); no intermediate values were tried to increase agreement.
+  - "= 1.0" is not useful: the NVIDIA prompt says "all numbers and terms equivalent"; because of our detailed references, most correct answers get 0.5–0.75.
+- **Mean by type:**
 
-| Tür | Ortalama |
+| Type | Mean |
 |---|---|
-| Tek sayfa | 0,600 |
-| Karşılaştırma | 0,500 |
-| Şekil | 0,281 |
-| Tablo | **0,250** |
+| Single page | 0.600 |
+| Comparison | 0.500 |
+| Figure | 0.281 |
+| Table | **0.250** |
 
-  - Tablo zayıflığı (D36, D38) otomatik ölçümde de görülüyor.
-- **Karar:** Tam eval'in ana doğruluk ölçütü "answer accuracy ≥ 0,5 oranı" (bu koşuda 26/41). Ortalama ile birlikte raporlanacak. Elle sayım artık yalnızca hakemi örnekleme ile kontrol etmek için yapılacak.
-- **Sınırlar:**
-  - Tek koşu, tek hakem.
-  - Referansları cevap modeliyle aynı bilgiden ben (Claude) yazdım. 20'si elle, 29'u kanıtla doğrulandı (D35).
-  - %90 uyum 41 soruya dayanıyor; ayrışan 4 sorunun hepsi "yarı doğru" türünden.
+  - The table weakness (D36, D38) also shows in the automatic measure.
+- **Decision:** The main correctness measure of the full eval is "the share with answer accuracy ≥ 0.5" (26/41 in this run). It will be reported together with the mean. Counting by hand is now done only to check the judge by sampling.
+- **Limits:**
+  - Single run, single judge.
+  - I (Claude) wrote the references from the same information as the answering model. 20 were verified by hand, 29 by evidence (D35).
+  - The 90% agreement rests on 41 questions; all 4 disagreeing questions are of the "half right" kind.
 
-### D41. Langfuse: yerelde Docker ile (self-host v4), LangChain callback'i
-- **Karar:** Langfuse yerelde, `infra/docker-compose.obs.yml` (profil `obs`).
-  - Gerekçeler: Ücretsiz; izler (sorular, getirilen parçalar) bilgisayardan çıkmıyor. Kişisel belgelerle çalışılırsa önemli.
-  - Alternatif: Langfuse Cloud ücretsiz katmanı. Kurulum yok, ama veri dışarı gidiyor.
-- **Kaynaktan doğrulananlar** (tahmin edilmedi):
-  - Sunucu artık **v4**. Resmî compose dosyası (langfuse/langfuse `main`) okundu; imajlar en son sürüme, **4.88.0**'a sabitlendi (neredeyse her gün sürüm çıkıyor).
-  - Python SDK **5.2.0**. İzleri OpenTelemetry ile gönderiyor; bağımlılıkları hafif (`langchain-community` yok). Ekleyince hiçbir paketin sürümü düşmedi.
-- **Resmî dosyadan farklar:**
-  - AI gateway yok. LLM çağrılarını Langfuse üzerinden yönlendiren isteğe bağlı bir proxy; hiçbir servis ona bağımlı değil.
-  - `TELEMETRY_ENABLED=false`: Langfuse'a kullanım istatistiği gitmiyor.
-  - Bilgisayara açılan tek port web arayüzü (3000), o da yalnızca `127.0.0.1`'e. Resmî dosyada 3000 ve MinIO'nun portu bütün ağ arayüzlerine açıktı. Diğer servisler yalnızca Docker'ın iç ağında.
-  - ~100 ortam değişkeninden yalnızca gerekenler alındı.
-  - İlk açılışta organizasyon, proje, API anahtarları ve giriş kullanıcısı `LANGFUSE_INIT_*` ile otomatik oluşturuluyor; arayüzde kayıt gerekmiyor. Giriş e-postası yerel bir ad (`admin@example.com`); gerçek adres kullanılmadı.
-- **Ayrı compose dosyası neden:** Parolalar `${VAR:?...}` ile zorunlu; eksikse açık bir hata veriliyor. Ama compose bu kontrolü profili kapalı servisler dahil dosyanın tamamında yapıyor. Ana dosyada olsaydı, `infra/.env` olmayan bir makinede (ör. yeni bir klon) `docker compose up -d qdrant` da hata verirdi. Bu test edilerek görüldü.
-- **Parolalar:** `infra/make_secrets.py`, `secrets` modülüyle (kriptografik rastgelelik) üretip `infra/.env` dosyasına yazıyor (izin 600, git'e girmiyor).
-  - Dosya varsa üzerine yazmıyor: veritabanları ilk parolalarıyla kuruldu, yeni parolalar Langfuse'u kendi verisinden kilitler.
-  - Uygulamanın 3 ayarını (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`) ana `.env`'ye ekliyor.
-  - Hiçbir parolayı ekrana yazdırmıyor.
-- **Uygulama tarafı (`app/tracing.py`):**
-  - LangChain her adımın başında ve sonunda callback'leri çağırıyor. Langfuse'un `CallbackHandler`'ı bu olaylardan soru başına iç içe bir iz ağacı kuruyor: girdiler, çıktılar, süreler, token sayıları.
-  - **Tuzak:** `pydantic-settings` `.env`'yi okuyor ama ortam değişkenlerine yazmıyor; SDK ise yalnızca ortam değişkenlerine bakıyor. Bu yüzden istemci ayarlardan açıkça oluşturuluyor (`Langfuse(public_key=..., secret_key=..., base_url=...)`). Handler istemciyi public key ile buluyor (singleton, SDK kaynağından).
-  - Anahtar yoksa hiçbir şey import edilmiyor ve gönderilmiyor; testle sabitlendi.
-  - İzlerde etiketler var (retriever, model). Bir cevap eval koşusunun bütün soruları tek bir oturumda (`langfuse_session_id`) toplanıyor.
-  - Zincirin adımlarına `run_name` verildi: `query`, `translate`, `retrieve`, `format_context`, `generate`. İzlerde `RunnableSequence` gibi genel adlar yerine bunlar görünüyor.
-- **İzin geldiği doğrulandı (API ile, arayüze bakmadan):**
-  - v4'te eski `GET /api/public/traces` kaldırılmış ("events_only mode"). Gerçek zamanlı okuma `GET /api/public/v2/observations` ile; sunucunun OpenAPI dosyasından bulundu.
-  - Bir soru = 32 gözlem.
-  - İlk koşu (soğuk): toplam 8,70 sn = çeviri 3,68 + arama 0,22 (dense 0,216, BM25 0,003) + cevap 4,79.
-  - Aynı soru ikinci kez: toplam 2,03 sn = çeviri 0,54 + arama 0,04 + cevap 1,46.
-  - İlk koşuda Ollama modeli soğuk yüklüyordu. Aynı soru olduğu için Ollama'nın prompt önbelleği de etkili olabilir; iki etki ayrıştırılmadı.
-- **Kaynak ölçümü** (`docker stats`, Apple M4, Docker'a 8 GB ayrılmış):
-  - Langfuse ~3,1 GB bellek: web 1,2 GB, worker 0,9 GB, ClickHouse 0,9 GB, diğerleri < 0,1 GB.
-  - İmajlar ~4 GB disk.
-  - Hakem modeliyle (gemma3:12b, ~8 GB, Docker dışında Ollama) aynı anda çalışınca 16 GB zorlanabilir: tam eval sırasında Langfuse kapatılmalı.
-- **Güvenlik notu:** Giriş parolası ve API anahtarları yalnızca yerel `.env` dosyalarında. Arayüz yalnızca bu bilgisayardan erişilebilir.
+### D41. Langfuse: locally with Docker (self-hosted v4), LangChain callback
+- **Decision:** Langfuse locally, `infra/docker-compose.obs.yml` (profile `obs`).
+  - Reasons: free; traces (questions, retrieved passages) do not leave the computer. Important if personal documents are used.
+  - Alternative: Langfuse Cloud's free tier. No setup, but the data leaves.
+- **Verified from the source** (not guessed):
+  - The server is now **v4**. The official compose file (langfuse/langfuse `main`) was read; the images were pinned to the latest version, **4.88.0** (there is a release almost every day).
+  - Python SDK **5.2.0**. It sends traces with OpenTelemetry; its dependencies are light (no `langchain-community`). Adding it did not downgrade any package.
+- **Differences from the official file:**
+  - No AI gateway. An optional proxy that routes LLM calls through Langfuse; no service depends on it.
+  - `TELEMETRY_ENABLED=false`: no usage statistics go to Langfuse.
+  - The only port opened to the computer is the web UI (3000), and only on `127.0.0.1`. In the official file, 3000 and MinIO's port were open on all network interfaces. The other services are only on Docker's internal network.
+  - Of ~100 environment variables, only the needed ones were taken.
+  - On first start, the organization, project, API keys and login user are created automatically with `LANGFUSE_INIT_*`; no sign-up in the UI is needed. The login email is a local name (`admin@example.com`); no real address was used.
+- **Why a separate compose file:** Passwords are required with `${VAR:?...}`; if missing, a clear error is given. But compose performs this check on the whole file, including services whose profile is off. If it were in the main file, `docker compose up -d qdrant` would also fail on a machine without `infra/.env` (e.g. a fresh clone). This was seen by testing.
+- **Passwords:** `infra/make_secrets.py` generates them with the `secrets` module (cryptographic randomness) and writes them to `infra/.env` (permissions 600, not in git).
+  - It does not overwrite the file if it exists: the databases were set up with the first passwords, and new passwords would lock Langfuse out of its own data.
+  - It adds the application's 3 settings (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`) to the main `.env`.
+  - It never prints a password to the screen.
+- **Application side (`app/tracing.py`):**
+  - LangChain calls the callbacks at the start and end of every step. Langfuse's `CallbackHandler` builds a nested trace tree per question from these events: inputs, outputs, durations, token counts.
+  - **Trap:** `pydantic-settings` reads `.env` but does not write to environment variables; the SDK only looks at environment variables. So the client is built explicitly from the settings (`Langfuse(public_key=..., secret_key=..., base_url=...)`). The handler finds the client by its public key (a singleton, from the SDK source).
+  - Without keys, nothing is imported or sent; pinned with a test.
+  - Traces have tags (retriever, model). All questions of one answer eval run are collected in one session (`langfuse_session_id`).
+  - The chain's steps got a `run_name`: `query`, `translate`, `retrieve`, `format_context`, `generate`. These show in the traces instead of generic names such as `RunnableSequence`.
+- **Verified that the trace arrived (through the API, without looking at the UI):**
+  - In v4 the old `GET /api/public/traces` was removed ("events_only mode"). Real-time reading is through `GET /api/public/v2/observations`; found in the server's OpenAPI file.
+  - One question = 32 observations.
+  - First run (cold): total 8.70 s = translation 3.68 + search 0.22 (dense 0.216, BM25 0.003) + answer 4.79.
+  - The same question a second time: total 2.03 s = translation 0.54 + search 0.04 + answer 1.46.
+  - In the first run Ollama was loading the model cold. Since it was the same question, Ollama's prompt cache may also have had an effect; the two effects were not separated.
+- **Resource measurement** (`docker stats`, Apple M4, 8 GB assigned to Docker):
+  - Langfuse ~3.1 GB of memory: web 1.2 GB, worker 0.9 GB, ClickHouse 0.9 GB, others < 0.1 GB.
+  - Images ~4 GB of disk.
+  - Running at the same time as the judge model (gemma3:12b, ~8 GB, Ollama outside Docker) can strain 16 GB: Langfuse should be stopped during the full eval.
+- **Security note:** The login password and API keys are only in local `.env` files. The UI is reachable only from this computer.
 
-### D42. CI'da hızlı eval: chunk dosyası GitHub Release'te, Qdrant bellekte
-- **Sorun:** Hızlı eval chunk'lara (BM25 ve vektörler için) ve Qdrant'taki indekse ihtiyaç duyuyor. PDF'ler, chunk'lar ve indeks git'te değil (CLAUDE.md); CI'da Qdrant sunucusu da yok.
-- **Değerlendirilen seçenekler:**
-  - A) Sıkıştırılmış chunk dosyasını (0,4 MB) git'e koymak.
-  - **B) GitHub Release eki (asset) olarak yayımlamak. Seçildi (kullanıcı kararı):** Türetilmiş veri repoda değil, release'te duruyor; "indeks verisi git'e girmez" kuralı değişmiyor.
-  - C) CI'ın PDF'leri arXiv'den indirip Docling ile ayrıştırması. Elendi: yavaş (Docling M4'te bile 2,5 dk); arXiv'e her push'ta yük biniyor; arXiv erişilemezse CI kırılıyor.
-- **Lisans (CC BY 4.0, hukuki metin okundu):**
-  - Madde 2(a)(1): Materyalin tamamen ya da kısmen paylaşılmasına ve uyarlanmış materyal paylaşılmasına izin veriyor.
-  - Madde 3(a)(1): Paylaşan kişi yazarları, (varsa) telif bildirimini, lisans bağlantısını, materyalin bağlantısını ve **yapılan değişiklikleri** belirtmeli.
-  - Madde 3(a)(2): Bu bilgiler, onları içeren bir kaynağa bağlantı vererek de sağlanabilir.
-  - Release'e yükleme de "paylaşma" sayılıyor; şartlar B için de geçerli.
-  - `data/SOURCES.md`'de yazarlar, lisans bağlantısı ve değişiklik listesi **eksikti**. Eksiklik ham PDF'lerin indirilmesi için de vardı; bu iş sırasında görüldü ve "Attribution" bölümü eklendi.
-    - Yazarlar arXiv API'sinden alındı.
-    - Telif bildirimleri ayrıştırılmış metinde arandı. vLLM'de "© 2023 Copyright held by the owner/author(s)" (ACM, SOSP '23) var. Docling'deki ACM metni, örnek olarak gösterilen başka bir makalenin (DocLayNet) sayfasına ait.
-  - Release'e `NOTICE.md` ekleniyor: lisans bağlantısı, yazarlar, değişiklikler.
-- **Nasıl çalışıyor (`eval/ci_data.py`):**
-  - `build` (yerelde):
-    - `data/chunks.jsonl`'ü deterministik olarak sıkıştırıyor (`mtime=0`: aynı içerik, aynı `.gz`).
-    - Etiketi içeriğin SHA-256 özetinden türetiyor (`ci-data-93c3e5c62725`) ve `eval/ci_data.json`'a yazıyor (etiket, özet, 1734 chunk, 18 makale).
-    - Kullanıcının çalıştıracağı `gh release create` komutunu veriyor.
-    - Her chunk sürümünün kendi release'i var; eskiler silinmiyor.
-  - `verify` (CI): İndirilen dosyanın özeti kayıtla uyuşmazsa CI duruyor.
-  - **Bayatlık koruması:** Bir test, yereldeki `data/chunks.jsonl` ile kayıtlı özeti karşılaştırıyor. Chunking değişip yeni release yayımlanmazsa yerelde kırılıyor; CI eski chunk'larla ölçmüyor.
-- **Bellekte Qdrant:** `QDRANT_URL=:memory:` olunca `get_vectorstore` sunucuya bağlanmak yerine chunk'ları işlem başına bir kez vektöre çevirip bellekte indeksliyor.
-  - Aynı ayar `app.ask` için de çalışıyor.
-  - Sonuçlar sunucuyla birebir aynı (R@5 0,768, MRR 0,509, evidence recall@5 0,587). M4'te 1734 chunk 25 sn'de vektöre çevriliyor.
-- **CI işi (`fast-eval`):**
-  1. Chunk dosyasını indir ve özetini doğrula.
-  2. e5-small'ı önbellekten al (`actions/cache`).
-  3. Hızlı eval'i çalıştır.
-  4. Sonuç dosyasını ve logu artifact olarak sakla.
-  - Birim testlerinden ayrı bir iş: hangisinin kırıldığı ayrı görünüyor.
-  - Action sürümleri GitHub'dan kontrol edildi: `checkout@v7`, `cache@v6`, `upload-artifact@v7`.
-- **Kalite kapısı:** `--min-recall5` ve `--min-evidence5` bayrakları; eşik altında eval hata koduyla çıkıyor. Eşikler önce CI'da ölçülüp sonra kondu.
-- **İlk CI ölçümü** (GitHub Actions, Linux x86_64, CPU):
-  - Recall@5 0,768, MRR 0,509, evidence recall@5 0,587; **41 sorunun hiçbirinde sıralama Mac'ten (M4, MPS) farklı değil.**
-  - Vektöre çevirme 217 sn (M4'te 25 sn); iş toplam ~4 dk.
-  - Eşikler: Recall@5 ≥ 0,74, evidence recall@5 ≥ 0,55 (yaklaşık bir soru aşağısı). Tam mevcut değer seçilmedi: bir sorunun bir sıra kayması CI'ı kırar ve başka yerde kazanç getiren bilinçli değişiklikleri engellerdi. Eşik ancak bilerek, gerektiren değişiklikle birlikte düşürülür.
-- **İyileştirme fırsatı (yapılmadı):** Vektörler chunk özeti + model adıyla önbelleğe alınırsa her koşuda 3,5 dk kazanılır (ör. Qdrant'ın diske yazan yerel modu + `actions/cache`). Şimdilik erken optimizasyon.
+### D42. Fast eval in CI: the chunk file in a GitHub Release, Qdrant in memory
+- **Problem:** The fast eval needs the chunks (for BM25 and the vectors) and the index in Qdrant. PDFs, chunks and the index are not in git (CLAUDE.md); there is no Qdrant server in CI either.
+- **Options considered:**
+  - A) Putting the compressed chunk file (0.4 MB) into git.
+  - **B) Publishing it as a GitHub Release asset. Chosen (user decision):** the derived data is not in the repo but in a release; the rule "index data does not go into git" does not change.
+  - C) Having CI download the PDFs from arXiv and parse them with Docling. Rejected: slow (Docling takes 2.5 min even on an M4); it loads arXiv on every push; if arXiv is unreachable, CI breaks.
+- **License (CC BY 4.0, the legal text was read):**
+  - Section 2(a)(1): allows sharing the material in whole or in part, and sharing adapted material.
+  - Section 3(a)(1): the person sharing must give the authors, the copyright notice (if any), a link to the license, a link to the material and **the changes made**.
+  - Section 3(a)(2): this information can also be given by linking to a source that contains it.
+  - Uploading to a release also counts as "sharing"; the conditions apply to B as well.
+  - In `data/SOURCES.md` the authors, the license link and the list of changes were **missing**. The gap also existed for downloading the raw PDFs; it was noticed during this work and an "Attribution" section was added.
+    - Authors were taken from the arXiv API.
+    - Copyright notices were searched for in the parsed text. vLLM has "© 2023 Copyright held by the owner/author(s)" (ACM, SOSP '23). The ACM text in Docling belongs to the page of another paper (DocLayNet) shown as an example.
+  - A `NOTICE.md` is added to the release: license link, authors, changes.
+- **How it works (`eval/ci_data.py`):**
+  - `build` (locally):
+    - Compresses `data/chunks.jsonl` deterministically (`mtime=0`: same content, same `.gz`).
+    - Derives the tag from the content's SHA-256 digest (`ci-data-93c3e5c62725`) and writes it to `eval/ci_data.json` (tag, digest, 1734 chunks, 18 papers).
+    - Prints the `gh release create` command for the user to run.
+    - Each chunk version has its own release; old ones are not deleted.
+  - `verify` (CI): if the digest of the downloaded file does not match the record, CI stops.
+  - **Staleness guard:** A test compares the local `data/chunks.jsonl` with the recorded digest. If chunking changes and no new release is published, it fails locally; CI does not measure with old chunks.
+- **Qdrant in memory:** With `QDRANT_URL=:memory:`, `get_vectorstore` does not connect to a server but turns the chunks into vectors once per process and indexes them in memory.
+  - The same setting also works for `app.ask`.
+  - The results are exactly the same as with the server (R@5 0.768, MRR 0.509, evidence recall@5 0.587). On the M4, 1734 chunks are embedded in 25 s.
+- **The CI job (`fast-eval`):**
+  1. Download the chunk file and verify its digest.
+  2. Take e5-small from the cache (`actions/cache`).
+  3. Run the fast eval.
+  4. Keep the result file and the log as artifacts.
+  - A separate job from the unit tests: which one broke is visible separately.
+  - Action versions were checked on GitHub: `checkout@v7`, `cache@v6`, `upload-artifact@v7`.
+- **Quality gate:** the `--min-recall5` and `--min-evidence5` flags; below the threshold the eval exits with an error code. The thresholds were set after measuring in CI first.
+- **First CI measurement** (GitHub Actions, Linux x86_64, CPU):
+  - Recall@5 0.768, MRR 0.509, evidence recall@5 0.587; **in none of the 41 questions does the ranking differ from the Mac (M4, MPS).**
+  - Embedding 217 s (25 s on the M4); the job ~4 min in total.
+  - Thresholds: Recall@5 ≥ 0.74, evidence recall@5 ≥ 0.55 (about one question below). The exact current value was not chosen: a one-rank shift in one question would break CI and block deliberate changes that bring gains elsewhere. A threshold is only lowered deliberately, together with the change that needs it.
+- **Improvement opportunity (not done):** If the vectors were cached by chunk digest + model name, 3.5 min would be saved per run (e.g. Qdrant's local on-disk mode + `actions/cache`). Premature optimization for now.
 
-### D43. HTTP API: FastAPI, zincir başlangıçta bir kez kuruluyor
-- **Neden FastAPI:** İstek ve yanıt şemaları Pydantic ile tanımlanıyor; gelen JSON otomatik doğrulanıyor (boş soru → 422). `/docs` adresinde etkileşimli dokümantasyon kendiliğinden oluşuyor. Yaygın kullanılan bir Python API çatısı.
-  - Alternatifler: Flask (şema doğrulama ve otomatik dokümantasyon yok, elle yazılır), Django (bir API için fazla ağır).
-- **Uç noktalar** (`app/api.py`):
-  - `POST /ask`: cevap, türü (answer/partial/refusal), İngilizce sorgu, kaynaklar (etiket, makale, sayfalar, bölüm, chunk metni), uydurma etiketler, süre, modeller. `app.ask`'ın ekrana yazdığı her şey JSON olarak.
-  - `GET /health`: Qdrant'taki indeksin nokta sayısı; ulaşılamazsa 503.
-- **Zincir bir kez kuruluyor:** FastAPI'nin `lifespan` mekanizmasıyla, uygulama açılırken. Embedding modelini yüklemek ~11 sn sürüyor; her istekte tekrarlanmıyor.
-- **Uç nokta senkron (`def`):** `chain.invoke` senkron. FastAPI senkron uç noktaları ayrı bir iş parçacığı havuzunda çalıştırıyor; bir istek LLM'i beklerken diğerleri bloklanmıyor. `async def` kullanılsaydı senkron çağrı olay döngüsünü (event loop) kilitlerdi.
-- **Hata kodları:** LLM sunucusuna ulaşılamazsa (`openai.APIConnectionError`, `APITimeoutError`) 500 değil **503** dönüyor. "Sunucu hatası" yerine "bağımlı servis yok" bilgisi veriliyor.
-- **Test edilebilirlik:** `create_app(engine_factory)` testlerde sahte bir motor (sahte LLM ve retriever) alıyor. 8 test Ollama, Qdrant ve `.env` olmadan çalışıyor. Bunun için iz kaydı açık değilse `flush()` çağrılmıyor; `flush()` ayarları okuyup `.env` istediği için CI'da kırılırdı.
-- **Gerçek deneme** (Apple M4, qwen3:4b-instruct, `dense_tr_bm25_en`): Başlangıç ~11 sn. `/health` 1734 chunk gösterdi. QLoRA sorusu 10,1 sn'de doğru ve kaynaklı cevaplandı; uydurma etiket yok.
+### D43. HTTP API: FastAPI, the chain is built once at startup
+- **Why FastAPI:** Request and response schemas are defined with Pydantic; incoming JSON is validated automatically (empty question → 422). Interactive documentation is generated at `/docs`. A widely used Python API framework.
+  - Alternatives: Flask (no schema validation and no automatic documentation, written by hand), Django (too heavy for an API).
+- **Endpoints** (`app/api.py`):
+  - `POST /ask`: the answer, its kind (answer/partial/refusal), the English query, the sources (label, paper, pages, section, chunk text), invented labels, time, models. Everything `app.ask` prints, as JSON.
+  - `GET /health`: the number of points in the Qdrant index; 503 if unreachable.
+- **The chain is built once:** with FastAPI's `lifespan` mechanism, when the application starts. Loading the embedding model takes ~11 s; it is not repeated for every request.
+- **The endpoint is synchronous (`def`):** `chain.invoke` is synchronous. FastAPI runs synchronous endpoints in a separate thread pool; while one request waits for the LLM, others are not blocked. With `async def`, the synchronous call would block the event loop.
+- **Error codes:** If the LLM server is unreachable (`openai.APIConnectionError`, `APITimeoutError`), **503** is returned instead of 500. It says "a dependent service is missing" instead of "server error".
+- **Testability:** In tests, `create_app(engine_factory)` takes a fake engine (fake LLM and retriever). 8 tests run without Ollama, Qdrant and `.env`. For this, `flush()` is not called when tracing is off; `flush()` reads the settings and requires `.env`, so it would break in CI.
+- **A real run** (Apple M4, qwen3:4b-instruct, `dense_tr_bm25_en`): startup ~11 s. `/health` showed 1734 chunks. The QLoRA question was answered correctly with sources in 10.1 s; no invented labels.
 
-### D44. Arayüz: Streamlit, API'nin ince istemcisi
-- **Neden Streamlit:** Yalnızca Python ile, HTML/JavaScript yazmadan etkileşimli bir sayfa. Veri ve ML demolarında yaygın; CLAUDE.md'deki seçim.
-  - Alternatifler: Gradio (benzer, daha çok model demoları için), React (ayrı bir frontend projesi; bu aşama için fazla).
-- **Mimari: ince istemci.** Sayfa (`ui/app.py`) yalnızca API'yi HTTP ile çağırıyor (`API_URL`); model yüklemiyor.
-  - Artıları: Arayüz ve API ayrı konteynerlerde çalışabiliyor; embedding modeli ve LLM istemcisi tek yerde (API) duruyor; başka istemciler (G3'teki MCP sunucusu) aynı API'yi kullanabilecek.
-  - Bedeli: Arayüz için API'nin de açık olması gerekiyor.
-- **Streamlit'in çalışma modeli:** Her etkileşimde (düğme, metin) betik baştan sona yeniden çalışıyor. Son cevap `st.session_state`'te tutuluyor, yoksa başka bir şeye tıklayınca ekrandan kaybolurdu. Örnek soru düğmeleri soru kutusunu `on_click` geri çağrısıyla dolduruyor.
-- **Tıklanabilir kaynaklar:**
-  - Her kaynak açılır bir kutu: başlık etiket ve bölüm, içerik LLM'e verilen chunk metni.
-  - API her kaynak için PDF'i tam o sayfada açan bir bağlantı döndürüyor (`https://arxiv.org/pdf/<id>#page=N`; tarayıcıların PDF görüntüleyicileri `#page=N` ekini tanıyor). arXiv kimliği `SOURCES.md`'den okunuyor; bilinmeyen bir belgede bağlantı `None`.
-- **Test edilebilirlik:**
-  - API çağrısı ve hata mesajları Streamlit'ten bağımsız bir modülde (`ui/client.py`). `httpx.MockTransport` ile 8 test, CI'da çalışıyor.
-  - Sayfanın kendisi Streamlit'in `AppTest` aracıyla tarayıcısız test ediliyor (2 test; `ui` grubu gerektiği için CI'da atlanıyor).
-  - Tuzak: `AppTest.from_file` göreli yolları çalışma klasörüne değil, çağıran dosyanın klasörüne göre çözüyor; mutlak yol verildi.
-- **Gizlilik:** Streamlit varsayılan olarak kullanım istatistiği gönderiyor; `.streamlit/config.toml` ile kapatıldı (`gatherUsageStats = false`). Sunucu yalnızca `127.0.0.1`'de dinliyor.
-- **Bağımlılık:** Streamlit (pandas, pyarrow vb.) ayrı bir `ui` grubunda; API imajına girmiyor.
-- **Uçtan uca deneme** (gerçek API, `AppTest` ile):
-  - "Mistral 7B, MMLU'da Llama 2 13B'yi kaç puan geçiyor?" sorusu 9,6 sn'de "60,1 − 55,6 = 4,5 puan" diye doğru cevaplandı; 5 kaynak listelendi, ilk kaynağın bağlantısı PDF'in 5. sayfasını açıyor.
-  - D36'da bu soru (q25) reddedilmişti; kol derinliği 20 ile iki satır birlikte gelmiş olabilir (tek koşu).
+### D44. UI: Streamlit, a thin client of the API
+- **Why Streamlit:** An interactive page with Python only, without writing HTML/JavaScript. Common for data and ML demos; the choice in CLAUDE.md.
+  - Alternatives: Gradio (similar, more for model demos), React (a separate frontend project; too much for this phase).
+- **Architecture: a thin client.** The page (`ui/app.py`) only calls the API over HTTP (`API_URL`); it loads no model.
+  - Pros: the UI and the API can run in separate containers; the embedding model and the LLM client live in one place (the API); other clients (the MCP server in G3) could use the same API.
+  - Cost: the API must also be running for the UI.
+- **Streamlit's execution model:** On every interaction (button, text), the script reruns from top to bottom. The last answer is kept in `st.session_state`, otherwise it would disappear when clicking something else. The example question buttons fill the question box with an `on_click` callback.
+- **Clickable sources:**
+  - Each source is an expandable box: the title is the label and section, the content is the chunk text given to the LLM.
+  - For each source the API returns a link that opens the PDF at exactly that page (`https://arxiv.org/pdf/<id>#page=N`; browsers' PDF viewers recognize the `#page=N` suffix). The arXiv id is read from `SOURCES.md`; for an unknown document the link is `None`.
+- **Testability:**
+  - The API call and error messages are in a module independent of Streamlit (`ui/client.py`). 8 tests with `httpx.MockTransport`, run in CI.
+  - The page itself is tested without a browser using Streamlit's `AppTest` tool (2 tests; skipped in CI because they need the `ui` group).
+  - Trap: `AppTest.from_file` resolves relative paths against the calling file's folder, not the working folder; an absolute path was given.
+- **Privacy:** Streamlit sends usage statistics by default; turned off with `.streamlit/config.toml` (`gatherUsageStats = false`). The server listens only on `127.0.0.1`.
+- **Dependency:** Streamlit (pandas, pyarrow, etc.) is in a separate `ui` group; it does not go into the API image.
+- **End-to-end run** (the real API, with `AppTest`):
+  - The question "By how many points does Mistral 7B beat Llama 2 13B on MMLU?" was answered correctly in 9.6 s as "60.1 − 55.6 = 4.5 points"; 5 sources were listed, and the first source's link opens page 5 of the PDF.
+  - In D36 this question (q25) had been refused; with branch depth 20 both rows may have arrived together (single run).
 
-### D45. Docker: tek Dockerfile iki hedef, Mac'te LLM bilgisayarda, compose profilleri
-- **İmajlar** (`infra/Dockerfile`, uv'nin resmî Docker rehberine göre):
-  - uv ikili dosyası resmî imajdan sabit sürümle (0.13.9) kopyalanıyor.
-  - Bağımlılıklar ayrı bir katmanda ve önbellekli (`--mount=type=cache`, `--no-install-project`): yalnızca `uv.lock` değişince yeniden kuruluyor; kod değişikliği ~saniyeler.
-  - Kod `UV_COMPILE_BYTECODE=1` ile derleme anında bytecode'a çevriliyor. Çalışma zamanında root değil `app` kullanıcısı.
-  - `api` hedefi: ana bağımlılıklar, Linux'ta PyTorch'un CPU sürümü (`2.15.0+cpu`, CUDA yok; D23). **2,17 GB.**
-  - `ui` hedefi: yalnızca `ui` grubu (`--only-group ui`: Streamlit, httpx, pydantic-settings), PyTorch yok. **882 MB.**
-  - `.dockerignore`: `.env`, `.git`, `data/`, `docs/`, `tests/` imaja girmiyor.
-- **Veri imajda değil:** `data/` API konteynerine salt okunur bağlanıyor (BM25 için chunk'lar, `SOURCES.md`). Embedding modeli bir volume'a bir kez indiriliyor (`hf_cache`).
-- **Mac'te LLM konteynerde değil:** Docker'ın dokümantasyonuna göre konteynerlere GPU geçişi (`--gpus`) yalnızca Windows'ta, WSL 2 ile var. Mac'te Ollama konteynerde yalnızca CPU ile, çok yavaş çalışırdı.
-  - Bu yüzden varsayılan kurulumda LLM bilgisayarda (Metal); API konteyneri ona `host.docker.internal` üzerinden ulaşıyor.
-  - Ollama yalnızca `127.0.0.1`'i dinlese de Docker Desktop bu bağlantıyı yönlendiriyor (denendi: 8,9 sn'de cevap).
-  - Linux'ta `host.docker.internal` kendiliğinden yok; `extra_hosts: host-gateway` ile eklendi.
-- **Profiller** (CLAUDE.md):
-  - Varsayılan: Qdrant + API + arayüz.
-  - `dev`: Ollama konteyneri, `ollama/ollama:0.40.19` (Linux/Windows).
-  - `gpu`: vLLM, `vllm/vllm-openai:v0.34.0`, NVIDIA GPU, ~11 GB imaj; Mac'te **test edilmedi**.
+### D45. Docker: one Dockerfile with two targets, the LLM on the host on a Mac, compose profiles
+- **Images** (`infra/Dockerfile`, following uv's official Docker guide):
+  - The uv binary is copied from the official image with a pinned version (0.13.9).
+  - Dependencies are in a separate, cached layer (`--mount=type=cache`, `--no-install-project`): they are reinstalled only when `uv.lock` changes; a code change takes ~seconds.
+  - The code is compiled to bytecode at build time with `UV_COMPILE_BYTECODE=1`. At runtime, the `app` user, not root.
+  - `api` target: the main dependencies, PyTorch's CPU build on Linux (`2.15.0+cpu`, no CUDA; D23). **2.17 GB.**
+  - `ui` target: only the `ui` group (`--only-group ui`: Streamlit, httpx, pydantic-settings), no PyTorch. **882 MB.**
+  - `.dockerignore`: `.env`, `.git`, `data/`, `docs/`, `tests/` do not go into the image.
+- **The data is not in the image:** `data/` is mounted read-only into the API container (chunks for BM25, `SOURCES.md`). The embedding model is downloaded once into a volume (`hf_cache`).
+- **On a Mac the LLM is not in a container:** According to Docker's documentation, GPU passthrough to containers (`--gpus`) exists only on Windows, with WSL 2. On a Mac, Ollama in a container would run on the CPU only, very slowly.
+  - So in the default setup the LLM is on the host (Metal); the API container reaches it through `host.docker.internal`.
+  - Although Ollama listens only on `127.0.0.1`, Docker Desktop forwards this connection (tried: an answer in 8.9 s).
+  - On Linux `host.docker.internal` does not exist by default; it was added with `extra_hosts: host-gateway`.
+- **Profiles** (CLAUDE.md):
+  - Default: Qdrant + API + UI.
+  - `dev`: an Ollama container, `ollama/ollama:0.40.19` (Linux/Windows).
+  - `gpu`: vLLM, `vllm/vllm-openai:v0.34.0`, NVIDIA GPU, ~11 GB image; **not tested** on a Mac.
   - `obs`: Langfuse (D41).
-  - Hangi LLM'in kullanılacağı kodda değil, tek bir değişkende: `DOCKER_LLM_BASE_URL`. Model sunucusu kuralının Docker'daki karşılığı.
-  - İmaj etiketleri ve mimarileri Docker Hub API'sinden kontrol edildi (Ollama ve vLLM: arm64 + amd64).
-- **Ağ:** Ana compose ve Langfuse compose aynı proje adını (`infra`) taşıyor, yani aynı Docker ağında. API konteyneri izleri `langfuse-web:3000` adresine gönderiyor (denendi: izler geldi). Bütün portlar yalnızca `127.0.0.1`'de.
-- **Bulunan hata: Langfuse kapalıyken her istek ~7 sn bekliyordu.**
-  - Ölçüm: zincir 1,96 sn, istek 10,06 sn; zincir 5,37 sn, istek 11,89 sn.
-  - Neden: API her istekten sonra `flush()` çağırıyordu. `flush()` bekleyen izleri gönderip bitmesini bekliyor; Langfuse yokken SDK yeniden denedikçe istek de bekliyordu.
-  - SDK izleri zaten arka planda kendi iş parçacığında gönderiyor. `flush()` yalnızca hemen kapanan CLI komutları için gerekli.
-  - Düzeltme: API'de `flush()` yok. Ölçüm: Langfuse kapalıyken istek 3,32 sn / zincir 3,25 sn; Langfuse açılınca izler yine geliyor.
-- **amd64:** Mac'te emülasyonla (QEMU) derlemek yavaş ve ~2 GB ek disk istiyordu (boş alan 15 GB). Bunun yerine CI'a `docker` işi eklendi: GitHub'ın amd64 makinelerinde iki imaj her push'ta derleniyor ve kısa bir duman testi çalışıyor (CPU'lu PyTorch, arayüzde PyTorch yok). İmajlar hiçbir yere yüklenmiyor.
-- **Disk:** Derleme sırasında boş alan 8,9 GB'a düştü. `docker builder prune` ve `docker image prune` ile 15 GB'a çıktı. README'de Docker Desktop'a disk sınırı konması öneriliyor.
+  - Which LLM to use is not in the code but in one variable: `DOCKER_LLM_BASE_URL`. The Docker equivalent of the model server rule.
+  - Image tags and architectures were checked through the Docker Hub API (Ollama and vLLM: arm64 + amd64).
+- **Network:** The main compose and the Langfuse compose have the same project name (`infra`), so they are on the same Docker network. The API container sends traces to `langfuse-web:3000` (tried: the traces arrived). All ports are only on `127.0.0.1`.
+- **Bug found: with Langfuse off, every request waited ~7 s.**
+  - Measurement: chain 1.96 s, request 10.06 s; chain 5.37 s, request 11.89 s.
+  - Cause: the API called `flush()` after every request. `flush()` sends the pending traces and waits until it is done; without Langfuse, the request waited while the SDK retried.
+  - The SDK already sends traces in the background on its own thread. `flush()` is only needed for CLI commands that exit right away.
+  - Fix: no `flush()` in the API. Measurement: with Langfuse off, request 3.32 s / chain 3.25 s; with Langfuse on, the traces still arrive.
+- **amd64:** Building with emulation (QEMU) on the Mac was slow and needed ~2 GB of extra disk (15 GB free). Instead, a `docker` job was added to CI: on GitHub's amd64 machines both images are built on every push and a short smoke test runs (CPU PyTorch, no PyTorch in the UI). The images are not uploaded anywhere.
+- **Disk:** During the build, free space dropped to 8.9 GB. With `docker builder prune` and `docker image prune` it went back to 15 GB. The README recommends setting a disk limit in Docker Desktop.
 
-### D46. Varsayılan retriever `hybrid_en`: D32'nin kararı büyük eval setinde tersine döndü
-- **Nasıl ortaya çıktı:** README'nin sonuç tablosu için dört varyant aynı koşullarda yeniden ölçüldü (49 soru, 18 makale, kol derinliği 20, e5-small, Apple M4). D32'deki karar 20 soru, 5 makale, derinlik 5 ve yalnızca sayfa düzeyindeki ölçütle verilmişti.
-- **Hızlı eval** (41 cevaplanabilir / 25 kanıtlı soru):
+### D46. Default retriever `hybrid_en`: D32's decision was reversed on the larger eval set
+- **How it came up:** For the README's results table, four variants were measured again under the same conditions (49 questions, 18 papers, branch depth 20, e5-small, Apple M4). The decision in D32 had been made with 20 questions, 5 papers, depth 5 and only the page-level measure.
+- **Fast eval** (41 answerable / 25 questions with evidence):
 
-| Varyant | Sayfa R@5 | R@10 | MRR | Evidence recall@5 | `term` R@5 | `paraphrase` R@5 | `inference` R@5 |
+| Variant | Page R@5 | R@10 | MRR | Evidence recall@5 | `term` R@5 | `paraphrase` R@5 | `inference` R@5 |
 |---|---|---|---|---|---|---|---|
-| dense (TR) | 0,561 | 0,780 | 0,512 | 0,407 | 0,500 | 0,571 | 0,636 |
-| bm25_en | 0,695 | 0,829 | 0,580 | 0,353 | 0,844 | 0,643 | 0,545 |
-| **hybrid_en** | **0,780** | 0,866 | 0,539 | **0,707** | 0,719 | 0,893 | 0,727 |
-| dense_tr_bm25_en (eski varsayılan) | 0,768 | 0,866 | 0,509 | 0,587 | 0,719 | 0,893 | 0,682 |
+| dense (TR) | 0.561 | 0.780 | 0.512 | 0.407 | 0.500 | 0.571 | 0.636 |
+| bm25_en | 0.695 | 0.829 | 0.580 | 0.353 | 0.844 | 0.643 | 0.545 |
+| **hybrid_en** | **0.780** | 0.866 | 0.539 | **0.707** | 0.719 | 0.893 | 0.727 |
+| dense_tr_bm25_en (old default) | 0.768 | 0.866 | 0.509 | 0.587 | 0.719 | 0.893 | 0.682 |
 
-- **Cevap düzeyinde doğrulandı** (kural: arama değişikliği ölçülmeden birleştirilmez; D33'te arama iyileşip cevaplar iyileşmemişti):
+- **Confirmed at the answer level** (rule: no search change is merged without measurement; in D33 search improved but answers did not):
 
 | | dense_tr_bm25_en | hybrid_en |
 |---|---|---|
-| Answer accuracy ≥ 0,5 (hakem gemma3:12b) | 26/41 | **29/41** |
-| Answer accuracy ortalaması | 0,433 | **0,470** |
-| `paraphrase` soruları doğru | 11/14 | **13/14** |
-| Doğru ret | 8/8 | 8/8 |
-| Gecikme (ortanca) | 10,1 sn | 9,9 sn |
+| Answer accuracy ≥ 0.5 (judge gemma3:12b) | 26/41 | **29/41** |
+| Answer accuracy mean | 0.433 | **0.470** |
+| `paraphrase` questions correct | 11/14 | **13/14** |
+| Correct refusal | 8/8 | 8/8 |
+| Latency (median) | 10.1 s | 9.9 s |
 
-- **Değişen cevaplar elle okundu; hakemin kararları gerçek değişikliklere karşılık geliyor:**
-  - **Kazanılanlar:**
-    - q05: Ret → doğru "query:/passage:". D34'teki kardeş makale sorunu çözüldü.
-    - q21: "belleğin tümünü kullanabiliyor" → doğru "%20,4–38,2".
-    - q23: Artık doğru sayfayı (s.4) kaynak gösteriyor.
-    - q26: "Inner Monologue" → doğru Standard / CoT / Act-only.
-  - **Kaybedilen:** q36 (doğru cevap → ret).
-- **Neden D32'den farklı:**
-  - D32'de iki dense kol, eşit ağırlıklı RRF'de BM25'in tek kolunu bastırıyordu (q13). Derin listelerde (20) ve anlamca sorulan sorularda bu tersine dönüyor gibi görünüyor: İngilizce çeviriyle yapılan dense arama tam bu tür sorularda güçlü (`paraphrase` 13/14). Bu bir açıklama; ayrıca ölçülmedi.
-  - **Ders:** Küçük ve terim ağırlıklı bir eval setiyle verilen kararlar, set büyüyünce yeniden ölçülmeli. D32'de "Aşama 7'de yeniden ölçülecek" notu vardı; ölçüm yapılınca karar değişti.
-- **Değişiklikler:**
+- **The changed answers were read by hand; the judge's decisions correspond to real changes:**
+  - **Gained:**
+    - q05: refusal → the correct "query:/passage:". The sibling-paper problem of D34 was solved.
+    - q21: "it can use all of the memory" → the correct "20.4–38.2%".
+    - q23: now cites the right page (p.4).
+    - q26: "Inner Monologue" → the correct Standard / CoT / Act-only.
+  - **Lost:** q36 (correct answer → refusal).
+- **Why it differs from D32:**
+  - In D32 the two dense branches suppressed BM25's single branch in equal-weight RRF (q13). With deep lists (20) and questions asked by meaning, this seems to reverse: dense search with the English translation is strong exactly on such questions (`paraphrase` 13/14). This is an explanation; it was not measured separately.
+  - **Lesson:** Decisions made with a small, term-heavy eval set must be measured again when the set grows. D32 had the note "to be measured again in Phase 7"; when it was measured, the decision changed.
+- **Changes:**
   - `RETRIEVER=hybrid_en` (config, `.env.example`).
-  - CI kalite kapısı `hybrid_en` için: R@5 ≥ 0,75, evidence recall@5 ≥ 0,67 (yaklaşık bir soru aşağısı).
-  - **`eval.run --fast` artık varsayılan olarak `.env`'deki retriever'ı ölçüyor.** Önce koda yazılı `dense`'i ölçüyordu; elle çalıştıran biri sistemin kullanmadığı bir retriever'ın sonucunu görebilirdi. Bu, kapı denenirken fark edildi.
-- **Sınırlar:** 41 soru, tek koşu, tek hakem. +3 soru anlamlı ama kesin değil. Ek dense kol aramaya ~9 ms ekliyor; LLM'in süresi yanında önemsiz.
+  - CI quality gate for `hybrid_en`: R@5 ≥ 0.75, evidence recall@5 ≥ 0.67 (about one question below).
+  - **`eval.run --fast` now measures the retriever in `.env` by default.** Before, it measured the hard-coded `dense`; someone running it by hand could see the result of a retriever the system does not use. This was noticed while trying the gate.
+- **Limits:** 41 questions, single run, single judge. +3 questions is meaningful but not conclusive. The extra dense branch adds ~9 ms to search; negligible next to the LLM's time.
 
-### D47. Büyük/küçük harf dayanıklılığı: derlemden çıkarılan adlarla truecasing
-- **Kullanıcı gözlemi:** Aynı soru farklı harf düzeniyle sorulunca cevap değişebiliyordu.
-- **Ölçüm** (41 cevaplanabilir soru tamamen küçük harfle, Türkçe kurallarla: I → ı, İ → i; varsayılan `hybrid_en`):
-  - Evidence recall@5 0,707 → **0,493**; Recall@5 0,780 → 0,695.
-  - Getirilen 5 chunk'tan ortalama 3,9'u aynı kalıyor; yalnızca 12/41 soruda küme birebir aynı.
-- **Hangi bileşen?** Etki iki kaynağa ayrıldı (evidence recall@5):
+### D47. Robustness to letter case: truecasing with names extracted from the corpus
+- **User observation:** When the same question was asked with different capitalization, the answer could change.
+- **Measurement** (the 41 answerable questions fully in lowercase, with Turkish rules: I → ı, İ → i; default `hybrid_en`):
+  - Evidence recall@5 0.707 → **0.493**; Recall@5 0.780 → 0.695.
+  - On average 3.9 of the 5 retrieved chunks stay the same; the set is exactly the same in only 12/41 questions.
+- **Which component?** The effect was split into two sources (evidence recall@5):
 
-| Durum | Evidence recall@5 |
+| Condition | Evidence recall@5 |
 |---|---|
-| Orijinal | 0,707 |
-| Yalnızca Türkçe soru küçük harf (dense e5) | 0,613 |
-| Yalnızca çeviri küçük harfli sorudan | **0,507** |
-| İkisi birlikte | 0,493 |
+| Original | 0.707 |
+| Only the Turkish question in lowercase (dense e5) | 0.613 |
+| Only the translation made from the lowercase question | **0.507** |
+| Both together | 0.493 |
 
-  - Düşüşün çoğu **çeviriden**: model küçük harfli adları tanımıyor. "ares" çeviride kayboluyor ("what does it measure?"); "react" "React" (JavaScript kütüphanesi) oluyor.
-  - Kontrol: Çeviri belirlenimci. Orijinal soruların bugünkü çevirisi kayıtlılarla 41/41, aynı sorunun iki çevirisi 10/10 aynı. Yani değişen 31/41 çevirinin nedeni gerçekten harf durumu.
-- **Çözüm: truecasing** (`app/truecase.py`). Soru zincire girer girmez, tamamen küçük harfle yazılmış bilinen adlar standart yazımlarına çevriliyor.
-  - Sözlük elle yazılmadı, derlemden çıkarıldı (791 ad):
-    - "Ad gibi" kelimeler: ilk harften sonra büyük harf, ya da rakamla birlikte büyük harf içerenler (QLoRA, vLLM, ARES, ReAct, ColBERTv2, GPT-4, MMLU).
-    - `SOURCES.md`'deki makale adları (Ragas, Mistral, Contriever).
-  - İki bulgu kuralı değiştirdi:
-    1. Adlar URL'lerde küçük harfle geçiyordu (`github.com/artidoro/qlora`). URL ve yol parçaları sayımdan çıkarıldı. "Hiç küçük harfle geçmiyor" şartı, "en fazla %10 küçük harfle geçiyor" oldu ("vllm" bir kez, "vLLM" onlarca kez).
-    2. Derlemde en sık büyük harfli yazım başlıklardan geliyordu ("3 QLORA Finetuning"). Tamamı büyük harfli olmayan yazım tercih ediliyor: QLoRA, Ragas, Self-RAG.
-  - **Güvenlik önlemleri:**
-    - Yalnızca **tamamen küçük harfle yazılmış** kelimeler değişiyor; kullanıcının büyük harfle yazdığı ad olduğu gibi kalıyor.
-    - Yalnızca baş harfi büyük kelimeler (yazar adları) otomatik listeye girmiyor; "Kim" girseydi Türkçe "kim" soru kelimesi bozulurdu.
-    - Türkçe ı/i katlanıyor ("ıssup" → ISSUP).
-    - Eval setindeki küçük harfli sorularda değişen 39 kelimenin hepsi ad; Türkçe kelime yok.
-- **Sonuç** (`uv run python -m eval.robustness`, Apple M4, qwen3:4b-instruct çeviri):
+  - Most of the drop comes **from translation**: the model does not recognize names in lowercase. "ares" gets lost in translation ("what does it measure?"); "react" becomes "React" (the JavaScript library).
+  - Check: translation is deterministic. Today's translation of the original questions equals the stored ones 41/41, and two translations of the same question are 10/10 the same. So the cause of the 31/41 changed translations really is the letter case.
+- **Fix: truecasing** (`app/truecase.py`). As soon as the question enters the chain, known names written fully in lowercase are converted to their standard spelling.
+  - The vocabulary was not written by hand but extracted from the corpus (791 names):
+    - "Name-like" words: those with an uppercase letter after the first letter, or an uppercase letter together with a digit (QLoRA, vLLM, ARES, ReAct, ColBERTv2, GPT-4, MMLU).
+    - Paper names from `SOURCES.md` (Ragas, Mistral, Contriever).
+  - Two findings changed the rule:
+    1. Names appeared in lowercase in URLs (`github.com/artidoro/qlora`). URL and path parts were removed from the count. The condition "never appears in lowercase" became "appears in lowercase at most 10% of the time" ("vllm" once, "vLLM" dozens of times).
+    2. The most frequent capitalized spelling in the corpus came from headings ("3 QLORA Finetuning"). A spelling that is not all uppercase is preferred: QLoRA, Ragas, Self-RAG.
+  - **Safeguards:**
+    - Only words written **fully in lowercase** change; a name the user wrote with capitals stays as it is.
+    - Words with only an initial capital (author names) do not enter the automatic list; if "Kim" had entered, the Turkish question word "kim" (who) would break.
+    - Turkish ı/i are folded ("ıssup" → ISSUP).
+    - In the lowercase questions of the eval set, all 39 changed words are names; no Turkish word.
+- **Result** (`uv run python -m eval.robustness`, Apple M4, translation with qwen3:4b-instruct):
 
 | | Recall@5 | Evidence recall@5 |
 |---|---|---|
-| Orijinal | 0,780 | 0,707 |
-| Orijinal + truecasing | 0,780 | 0,707 |
-| Küçük harf | 0,695 | 0,493 |
-| **Küçük harf + truecasing** | **0,805** | **0,707** |
+| Original | 0.780 | 0.707 |
+| Original + truecasing | 0.780 | 0.707 |
+| Lowercase | 0.695 | 0.493 |
+| **Lowercase + truecasing** | **0.805** | **0.707** |
 
-  - Küçük harf kaybı tamamen kapandı; orijinal sorular etkilenmedi (truecasing onlarda hiçbir şeyi değiştirmiyor).
-  - Soru bazında yalnızca q23 (biraz kötü) ve q31 (iyi) farklı; çeviri birkaç kelime farklı.
-- **Gerçek sistemde:** "ares, bir rag sistemini..." ile "ARES, bir RAG sistemini..." artık aynı çeviri, kaynak ve cevabı veriyor.
-- **Uygulama:** Zincirin ilk adımı (`truecase`, izlerde görünüyor); API, CLI, cevap eval'i ve hızlı eval aynı adımı kullanıyor. Sözlük açılışta bir kez kuruluyor. 5 test.
-- **Sınırlar:**
-  - Derlemde ad olarak geçmeyen bir adı (yeni bir model) düzeltemez.
-  - "llama" hayvan olarak da geçtiği için listede yok; "llama 2" yazılırsa düzeltilmez.
-  - Dayanıklılık testi LLM gerektirdiği için CI'da değil, yerelde çalışıyor.
+  - The lowercase loss closed completely; the original questions were not affected (truecasing changes nothing in them).
+  - Per question, only q23 (slightly worse) and q31 (better) differ; the translation differs by a few words.
+- **In the real system:** "ares, bir rag sistemini..." and "ARES, bir RAG sistemini..." now give the same translation, sources and answer.
+- **Implementation:** The first step of the chain (`truecase`, visible in traces); the API, CLI, answer eval and fast eval use the same step. The vocabulary is built once at startup. 5 tests.
+- **Limits:**
+  - It cannot fix a name that does not appear as a name in the corpus (a new model).
+  - "llama" is not on the list because it also appears as the animal; "llama 2" written in lowercase is not fixed.
+  - The robustness test needs the LLM, so it runs locally, not in CI.
 
-### D48. Model karşılaştırması: Qwen3 4B ile Qwen2.5 14B, aynı bağlamla
-- **Soru:** "Küçük model + iyi arama yeterli mi?"
-- **Seçimler** (kullanıcı kararları):
-  - **Büyük model qwen2.5:14b** (Ollama, 4-bit, 9 GB).
-    - Qwen3'ün daha büyük instruct sürümü (30B-A3B, 4-bit 19 GB) ne 16 GB'lık Mac'e ne de Colab'ın T4'üne (16 GB) sığıyor.
-    - gemma3:12b hakem olduğu için cevap modeli olamazdı (self-preference, D39).
-    - phi4 ağırlıklı olarak İngilizce.
-  - **Ticari API ölçülmedi:** Proje ücretsiz kalıyor (CLAUDE.md, maliyet kuralı).
-  - **vLLM benchmark'ı (Colab) ertelendi:** Colab'ın ücretsiz T4'üne bağlanılamadı ve notebook kaldırıldı.
-    - Önceki denemelerdeki hatanın kök nedeni bulundu: vLLM 0.31–0.34 GPU'da açılırken `cutlass` modülünü import ediyor.
-    - Modül kurulu ama `.pth` dosyasıyla yalnızca Python açılırken bulunabiliyor. Kurulumdan önce açılmış notebook oturumu onu görmüyor.
-    - T4'te FlashAttention 2 yok; Triton attention seçilmeli.
-- **Deney tasarımı: tek değişken cevap modeli.**
-  - Çeviri modeli `TRANSLATE_MODEL` ile ayrıldı ve karşılaştırmada hep qwen3:4b. Böylece arama ve bağlam iki modelde aynı.
-  - Doğrulandı: 49 sorunun 49'unda bağlamdaki 5 chunk birebir aynı.
-- **Doğruluk** (hybrid_en, 18 makale, hakem gemma3:12b, answer accuracy ≥ 0,5):
+### D48. Model comparison: Qwen3 4B vs Qwen2.5 14B, with the same context
+- **Question:** "Is a small model + good search enough?"
+- **Choices** (user decisions):
+  - **The larger model is qwen2.5:14b** (Ollama, 4-bit, 9 GB).
+    - The larger instruct version of Qwen3 (30B-A3B, 19 GB at 4-bit) fits neither the 16 GB Mac nor Colab's T4 (16 GB).
+    - gemma3:12b could not be the answering model because it is the judge (self-preference, D39).
+    - phi4 is mostly English.
+  - **A commercial API was not measured:** the project stays free (CLAUDE.md, cost rule).
+  - **The vLLM benchmark (Colab) was postponed:** no connection to Colab's free T4 could be made, and the notebook was removed.
+    - The root cause of the error in earlier attempts was found: vLLM 0.31–0.34 imports the `cutlass` module when starting on a GPU.
+    - The module is installed but can only be found through a `.pth` file when Python starts. A notebook session opened before the installation does not see it.
+    - The T4 has no FlashAttention 2; Triton attention must be selected.
+- **Experiment design: the answering model as the single variable.**
+  - The translation model was separated with `TRANSLATE_MODEL` and is always qwen3:4b in the comparison. So search and context are the same for both models.
+  - Verified: in 49 of 49 questions the 5 chunks in the context are exactly the same.
+- **Correctness** (hybrid_en, 18 papers, judge gemma3:12b, answer accuracy ≥ 0.5):
 
 | | qwen3:4b-instruct | qwen2.5:14b |
 |---|---|---|
-| Doğru cevap (hakem) | 29/41 | 34/41 |
-| Doğru cevap (hakem + elle düzeltme) | 29/41 | **33/41** |
-| Ortalama answer accuracy | 0,470 | 0,561 |
-| Tablo | 3/10 | **8/10** |
-| Çıkarım (`inference`) | 6/11 | **11/11** |
-| Karşılaştırma | 7/8 | 8/8 |
-| Şekil | 4/8 | 5/8 |
-| Tek sayfa | **15/15** | 13/15 |
+| Correct answers (judge) | 29/41 | 34/41 |
+| Correct answers (judge + hand correction) | 29/41 | **33/41** |
+| Mean answer accuracy | 0.470 | 0.561 |
+| Table | 3/10 | **8/10** |
+| Inference (`inference`) | 6/11 | **11/11** |
+| Comparison | 7/8 | 8/8 |
+| Figure | 4/8 | 5/8 |
+| Single page | **15/15** | 13/15 |
 | `paraphrase` / `term` | 13/14 · 10/16 | 13/14 · 10/16 |
-| Doğru ret | 8/8 | 8/8 |
+| Correct refusal | 8/8 | 8/8 |
 
-- **Elle kontrol (değişen cevaplar okundu):**
-  - q31 doğru. q45 ve q25 kısmen doğru.
-  - **q33'te hakem yanıldı:** 14B "BM25'te 7,3 puan artış" dedi, doğrusu 4,4. Hakem 0,5 verdi; sayıların doğruluğunda cömert (D40'taki kısmen doğru cevaplarla benzer).
-  - **q02'de 14B çöktü:** Cevap ortasında Çinceye geçip konuyla ilgisiz bir metin (telif hakkı) uyduruyor. 4B doğru cevaplamıştı. 4B'de de tek bir Çince kelime görülmüştü (D38); 14B'de cevabın tamamı bozuluyor. Kullanıcıya bu, "Dokümanda bulamadım"dan çok daha zararlı. G2 (çıktı doğrulama) için somut örnek.
-- **Yorum:**
-  - **Arama iyi olunca küçük model tek sayfa ve anlamca sorulan sorularda yetiyor** (15/15, 13/14; 14B daha iyi değil).
-  - **Tablo okuma ve çıkarımda yetmiyor:** Aynı tablo satırları önündeyken 14B 8/10, 4B 3/10. D36 ve D38'deki "darboğaz LLM'in tablo okuması" teşhisi doğrulandı.
-- **Hız** (`eval.llm_speed`: 49 gerçek prompt, yalnızca cevap üretimi, tek tek; Apple M4, 16 GB):
+- **Hand check (the changed answers were read):**
+  - q31 correct. q45 and q25 partly correct.
+  - **The judge was wrong on q33:** the 14B said "a 7.3-point gain in BM25", the correct value is 4.4. The judge gave 0.5; it is generous about the correctness of numbers (similar to the partly correct answers in D40).
+  - **The 14B collapsed on q02:** in the middle of the answer it switches to Chinese and makes up unrelated text (about copyright). The 4B had answered correctly. A single Chinese word had been seen in the 4B too (D38); in the 14B the whole answer breaks. For a user this is far more harmful than "Dokümanda bulamadım". A concrete example for G2 (output validation).
+- **Interpretation:**
+  - **With good search, the small model is enough for single-page questions and questions asked by meaning** (15/15, 13/14; the 14B is not better).
+  - **It is not enough for table reading and inference:** with the same table rows in front of them, the 14B gets 8/10, the 4B 3/10. The diagnosis "the bottleneck is the LLM's table reading" from D36 and D38 was confirmed.
+- **Speed** (`eval.llm_speed`: 49 real prompts, answer generation only, one at a time; Apple M4, 16 GB):
 
 | | qwen3:4b | qwen2.5:14b |
 |---|---|---|
-| Gecikme p50 / p95 | 7,1 / 17,5 sn | 32,8 / 49,4 sn (**geçersiz:** ağır takas) |
-| Ölçüm sırasında takas (diskten okunan sayfa) | 51 bin (~0,8 GB) | 477 bin (~7,5 GB) |
-| Cevap yazma hızı (Ollama API, tek prompt) | 22,8 token/sn | 7,1 token/sn |
-| Bellekte (Ollama) | 3,2 GB | 9 GB |
-| Ücret | yok (yerel) | yok (yerel) |
+| Latency p50 / p95 | 7.1 / 17.5 s | 32.8 / 49.4 s (**invalid:** heavy swapping) |
+| Swap during the measurement (pages read from disk) | 51k (~0.8 GB) | 477k (~7.5 GB) |
+| Answer decoding speed (Ollama API, single prompt) | 22.8 tokens/s | 7.1 tokens/s |
+| In memory (Ollama) | 3.2 GB | 9 GB |
+| Price | none (local) | none (local) |
 
-- **Ölçüm ortamı dersleri:**
-  1. **Docker Desktop, konteynerler dursa bile ayrılan belleği (8 GB) sabit tutuyor** ("wired"; süreç listesinde görünmüyor). Açıkken 4B bile takasa düştü. Hız ölçümleri Docker kapalıyken yapıldı. Öneri: Docker Desktop'ın bellek sınırı 8'den 6 GB'a.
-  2. **Takasla ölçülen gecikme geçersiz.** `eval.llm_speed` artık ölçüm sırasındaki takas sayfalarını sonuçla birlikte yazıyor; iki kirli ölçüm sonuçlardan çıkarıldı.
-  3. **Canlı çeviri + 14B cevap modeli, Ollama'yı her soruda iki modeli değiştirmeye zorladı:** İkisi belleğe birlikte sığmıyor; her soruda 9 GB'lık model diskten yeniden yüklendi. Bu yüzden cevap eval'i ~1 saat sürdü (doğruluk etkilenmedi). `eval.run --answers --stored-translations` eklendi: kayıtlı çeviriler, bellekte yalnızca cevap modeli.
-  4. 4B'de gecikmenin çoğu muhtemelen prompt işleme (~1100 token; cevap yazma 53 token için ~2,3 sn). Ama önbelleğe takılmayan bir prefill ölçümü henüz yapılmadı.
-- **Karar:**
-  - Bu bilgisayarda varsayılan **qwen3:4b-instruct kalıyor:** 14B bellek yüzünden pratik değil (Docker'la birlikte sığmıyor, ~3 kat yavaş cevap yazma, q02'deki gibi çöküşler).
-  - Daha güçlü donanımda (GPU sunucusu, `gpu` profili) büyük model, kod değişmeden yalnızca `LLM_MODEL` ile kullanılabilir.
-  - Tablo ve çıkarım sorularını küçük modelle iyileştirmenin yolları: tablo okuma aracı (G1, LangGraph), tabloları satır satır metne çevirmek (D36).
-- **Sınırlar:** 41 soru, tek koşu, tek hakem (hakem sayılarda cömert, q33). Hız ölçümleri tek bilgisayarda; vLLM ve GPU ölçülmedi.
+- **Lessons about the measurement environment:**
+  1. **Docker Desktop keeps its assigned memory (8 GB) reserved even when the containers are stopped** ("wired"; not visible in the process list). With it open, even the 4B fell into swap. The speed measurements were made with Docker closed. Recommendation: Docker Desktop's memory limit from 8 to 6 GB.
+  2. **Latency measured with swapping is invalid.** `eval.llm_speed` now writes the swap pages during the measurement together with the result; two dirty measurements were removed from the results.
+  3. **Live translation + the 14B answering model forced Ollama to swap two models on every question:** they do not fit in memory together; the 9 GB model was reloaded from disk on every question. So the answer eval took ~1 hour (correctness was not affected). `eval.run --answers --stored-translations` was added: stored translations, only the answering model in memory.
+  4. For the 4B, most of the latency is probably prompt processing (~1100 tokens; writing an answer of 53 tokens ~2.3 s). But a prefill measurement that does not hit the cache has not been made yet.
+- **Decision:**
+  - On this computer the default **stays qwen3:4b-instruct:** the 14B is impractical because of memory (does not fit together with Docker, ~3× slower decoding, collapses as in q02).
+  - On stronger hardware (a GPU server, the `gpu` profile) the larger model can be used without code changes, only with `LLM_MODEL`.
+  - Ways to improve table and inference questions with the small model: a table reading tool (G1, LangGraph), turning tables into text row by row (D36).
+- **Limits:** 41 questions, single run, single judge (the judge is generous with numbers, q33). Speed measurements on one computer; vLLM and GPU not measured.
 
-### D49. OCR kapsamdan çıkarıldı
-- **Durum:** CLAUDE.md'nin ilk sürümü taranmış sayfalar için OCR istiyordu. Derlemdeki 18 makalenin hepsi dijital PDF (arXiv): metin katmanı var, OCR'a gerek yok.
-- **Karar (kullanıcı):** OCR temel sürümden çıkarıldı.
-- **Neden:**
-  - Açık lisanslı (CC BY / CC0), taranmış ve konuya uygun bir makale bulmak zor. Bulunsa bile tek belgeyle ölçülen OCR kalitesi anlamlı bir sonuç vermezdi.
-  - Ölçülemeyen bir özellik eklemek projenin "her sayı ölçümden gelir" kuralına ters.
-- **Kodda ne var:** `ingest/parse.py` Docling'i varsayılan ayarla çalıştırıyor. O ayarda OCR açık (`PdfPipelineOptions().do_ocr` → `True`, kurulu sürümde kontrol edildi). Yani görsel olarak gömülü metin alanları OCR'dan geçebiliyor. Ama bunun kalitesi test edilmedi ve ölçülmedi; "taranmış belgeyi destekliyor" denmez.
-- **Gerekirse:** Taranmış sayfalı, açık lisanslı bir belge ile bir eval sorusu eklenir ve OCR kalitesi ölçülür. Chunking ve arama değişmez.
+### D49. OCR removed from the scope
+- **Situation:** The first version of CLAUDE.md asked for OCR for scanned pages. All 18 papers in the corpus are digital PDFs (arXiv): they have a text layer, no OCR is needed.
+- **Decision (user):** OCR was removed from the core version.
+- **Why:**
+  - It is hard to find an openly licensed (CC BY / CC0), scanned paper on the topic. Even if found, OCR quality measured on a single document would not give a meaningful result.
+  - Adding a feature that cannot be measured goes against the project's rule "every number comes from a measurement".
+- **What is in the code:** `ingest/parse.py` runs Docling with the default settings. In those settings OCR is on (`PdfPipelineOptions().do_ocr` → `True`, checked in the installed version). So text areas embedded as images may go through OCR. But its quality was neither tested nor measured; we do not say "it supports scanned documents".
+- **If needed:** An eval question with an openly licensed document with scanned pages is added, and OCR quality is measured. Chunking and search do not change.
 
-### D50. Aramayı MCP sunucusu olarak dışa açmak (G3)
-- **Bağlam:** Genişletilmiş sürüm için daha büyük "araştırma ajanı" planları değerlendirildi: dış makale indirme, insan onayı, checkpointer, çok araçlı ajan. Projeye göre fazla karmaşık bulundu. Sade plan: önce MCP sunucusu (bu not), sonra küçük bir LangGraph akışı (G1).
-- **MCP nedir?** Model Context Protocol, bir LLM uygulamasının dış araçları ortak bir protokolle (JSON-RPC) kullanmasını sağlar. İki taraf vardır:
-  - **İstemci (host):** LLM'i olan uygulama: bir ajan, IDE, masaüstü sohbet uygulaması ya da MCP Inspector.
-  - **Sunucu:** Araçları olan program; LLM'i yoktur. Araçlarını (ad, açıklama, argümanların JSON Schema'sı) listeler, çağrılınca çalıştırır.
-  - Akış: istemci araç listesini modele verir → model "şu aracı şu argümanla çağır" der → istemci sunucuya iletir → sonuç modele döner → cevabı model yazar.
-  - Sunucu üç tür şey sunabilir: **tool** (model çağırır), **resource** (okunabilir veri), **prompt** (hazır şablon).
-- **Ne açıldı:**
-  - `search(question, k)`: `app.ask`'taki hattın cevap adımı hariç tamamı (truecase → TR→EN çeviri → hibrit arama). Kaynak etiketli chunk'lar döner.
-  - `papers://list`: derlemdeki makaleler.
-- **Neden sunucuda cevap üreten LLM yok:** Cevabı zaten istemcinin modeli yazıyor. Sunucu ikinci bir model çalıştırsaydı hem yavaşlardı hem de istemcinin kaynak gösterme biçimini bizim prompt'umuz belirlerdi. Tek LLM çağrısı, BM25'in ihtiyaç duyduğu sorgu çevirisi.
-- **Neden stdio:** Yerel bir araç için en basit taşıma. İstemci sunucuyu alt süreç olarak başlatır; port, kimlik doğrulama ve ağ ayarı gerekmez. Uzak kullanım için aynı kod `mcp.run(transport="streamable-http")` ile HTTP'den sunulabilir (denenmedi).
-- **Kod tekrarı kaldırıldı:** Retriever ve çevirici kurulumu CLI'da (`app.ask`) ve API'de (`app.api`) ayrı ayrı yazılmıştı. MCP üçüncü kopya olmasın diye:
-  - `build_components(settings)` ayarlardan (retriever, çevirici) kurar.
-  - `build_search_chain` zincirin arama yarısıdır; `build_chain` ona cevap adımını ekler.
-  - Davranış değişmedi; mevcut testler geçti.
-- **SDK sürümü (doğrulandı, `mcp` 2.3.0):** Eski öğreticilerdeki `FastMCP` sınıfının yerini `from mcp.server import MCPServer` almış; dekoratörler aynı (`@mcp.tool()`, `@mcp.resource()`). Araç şeması tip ipuçlarından ve `pydantic.Field` sınırlarından üretiliyor: `k` 1–10 arası, soru boş olamaz. Sınır dışı çağrı hata döner, testte var.
-- **Kaynak kodda kontrol edilen davranışlar:**
-  - stdio modunda SDK stdout'u protokole ayırıyor ve başka yazıları (bizim `print`'ler) stderr'e yönlendiriyor. Protokol bozulmuyor.
-  - Senkron araç fonksiyonları ayrı bir thread'de çalışıyor (`anyio.to_thread`); uzun bir arama sunucuyu kilitlemiyor.
-  - SDK kök logger'ı varsayılan olarak INFO'ya ayarlıyor. Qdrant, Ollama ve Hugging Face'e giden her HTTP isteği log'a düşüyordu; `log_level="WARNING"` yapıldı.
-  - `mcp dev app/mcp_server.py` dosyayı yoluyla yüklüyor ve `app` paketi bulunamıyor (denendi: `ModuleNotFoundError`). Inspector doğrudan `npx @modelcontextprotocol/inspector uv run python -m app.mcp_server` ile açılıyor.
-- **Ağır yükleme ertelendi:** Embedding modeli sunucu açılırken değil ilk aramada yükleniyor. İstemci bağlanıp araçları listelediğinde bekletilmiyor.
-- **Ölçüm (Apple M4, multilingual-e5-small, qwen3:4b-instruct çeviri):**
-  - stdio bağlantısı 0,5 sn.
-  - İlk arama ~12–13 sn (model yükleme dahil), sonraki aramalar 0,7–0,8 sn.
-  - Tek ölçüm, gösterge niteliğinde.
-- **Test:**
-  - `tests/test_mcp_server.py`: gerçek MCP `Client`'ı sunucuya aynı süreçte bağlanıyor; retriever ve çevirici sahte (Qdrant ve LLM yok, CI'da çalışır).
-  - Elle: gerçek stdio alt süreci ve Inspector CLI ile `search` çağrıları kaynaklı chunk döndürdü.
-- **Görülen bir çeviri sorunu (değiştirilmedi):** "QLoRA ve vLLM ... benzer bir fikri kullanıyor" sorusu "What is the idea they are using ..." diye çevrildi; makale adları İngilizce sorgudan düştü. Türkçe dense kolu adları taşıdığı için iki makaleden de chunk geldi. Bu, D32/D35'teki çeviri hatalarına benzer bir örnek; G1'deki makale başına arama için de not.
-- **Claude Desktop ile uçtan uca (kullanıcı kararı, elle doğrulandı):**
-  - Ayar: `claude_desktop_config.json` içinde `mcpServers`. `command` olarak `uv`'nin tam yolu, `--directory` ile proje klasörü.
-  - İlk denemede sunucu görünmedi. Neden: uygulama ayar dosyasını yalnızca açılışta okuyor ve ayar, uygulama açıldıktan 13 sn sonra yazılmıştı (log: "no stdio servers connected"). ⌘Q ile kapatıp açınca bağlandı ("Connected to paper-assistant (1 tools)").
-  - Soru: "QLoRA belleği nasıl azaltıyor?" Claude önce `papers://list`'i okudu, sonra `search`'ü kendi kararıyla çağırdı (embedding modeli o anda yüklendi; uygulamanın log'unda `tools/call` satırı görünmüyor, ama ekranda "paper-assistant: Search" araç çağrısı görünüyor: `docs/images/claude_desktop_mcp.png`).
-  - Cevaptaki 10 sayısal/teknik iddianın hepsi etiketteki sayfanın chunk'ında bulundu (`data/chunks.jsonl` ile kontrol edildi; ör. 780 GB → 48 GB s.2, blok boyutu 64/256 s.5, sınırlama s.15).
-  - Kusurlar: (1) Claude etikete bölüm adını da ekledi (`[qlora, s.2, §1 Introduction]`); bizim `check_citations` birebir eşleşme aradığı için bunu "uydurma" sayardı. (2) "Veritabanında başka makale bulunmadı" dedi; yanlış (18 makale var, yalnızca bu sorunun sonuçları QLoRA'dandı).
-  - Gizlilik: soru ve dönen chunk'lar istemcinin model sağlayıcısına gider. Chunk'lar CC BY makalelerden.
-- **Dürüst özet:** "Retrieval katmanını MCP sunucusu olarak dışa açtım; Claude Desktop bu aracı kullanarak kaynaklı cevap veriyor (elle doğrulandı); MCP Inspector ve otomatik testlerle test edildi." Buradaki cevap kalitesi Claude'un. README'deki ölçülmüş sonuçlar (qwen3:4b) ile karıştırılmaz; Claude Desktop ile ölçüm yapılmadı.
+### D50. Exposing search as an MCP server (G3)
+- **Context:** For the extended version, larger "research agent" plans were considered: downloading external papers, human approval, a checkpointer, a multi-tool agent. They were found too complex for the project. The simpler plan: first an MCP server (this note), then a small LangGraph flow (G1).
+- **What MCP is:** The Model Context Protocol lets an LLM application use external tools through a common protocol (JSON-RPC). There are two sides:
+  - **Client (host):** the application with the LLM: an agent, an IDE, a desktop chat app or the MCP Inspector.
+  - **Server:** the program with the tools; it has no LLM. It lists its tools (name, description, the JSON Schema of the arguments) and runs them when called.
+  - Flow: the client gives the tool list to the model → the model says "call this tool with this argument" → the client forwards it to the server → the result goes back to the model → the model writes the answer.
+  - A server can offer three kinds of things: **tools** (the model calls them), **resources** (readable data), **prompts** (ready templates).
+- **What was exposed:**
+  - `search(question, k)`: the whole pipeline of `app.ask` except the answer step (truecase → TR→EN translation → hybrid search). Returns chunks with citation labels.
+  - `papers://list`: the papers in the corpus.
+- **Why the server has no answering LLM:** The client's model already writes the answer. If the server ran a second model, it would be slower, and our prompt would decide the client's citation style. The only LLM call is the query translation BM25 needs.
+- **Why stdio:** The simplest transport for a local tool. The client starts the server as a subprocess; no port, authentication or network setup is needed. For remote use, the same code can be served over HTTP with `mcp.run(transport="streamable-http")` (not tried).
+- **Code duplication removed:** The retriever and translator setup was written separately in the CLI (`app.ask`) and the API (`app.api`). So that MCP would not be a third copy:
+  - `build_components(settings)` builds (retriever, translator) from the settings.
+  - `build_search_chain` is the search half of the chain; `build_chain` adds the answer step to it.
+  - Behavior did not change; the existing tests passed.
+- **SDK version (verified, `mcp` 2.3.0):** The `FastMCP` class of older tutorials has been replaced by `from mcp.server import MCPServer`; the decorators are the same (`@mcp.tool()`, `@mcp.resource()`). The tool schema is generated from type hints and `pydantic.Field` limits: `k` between 1 and 10, the question cannot be empty. A call outside the limits returns an error; there is a test for it.
+- **Behaviors checked in the source code:**
+  - In stdio mode the SDK reserves stdout for the protocol and redirects other output (our `print`s) to stderr. The protocol does not break.
+  - Synchronous tool functions run in a separate thread (`anyio.to_thread`); a long search does not block the server.
+  - The SDK sets the root logger to INFO by default. Every HTTP request to Qdrant, Ollama and Hugging Face went to the log; set to `log_level="WARNING"`.
+  - `mcp dev app/mcp_server.py` loads the file by its path and the `app` package cannot be found (tried: `ModuleNotFoundError`). The Inspector is opened directly with `npx @modelcontextprotocol/inspector uv run python -m app.mcp_server`.
+- **Heavy loading deferred:** The embedding model loads at the first search, not when the server starts. A client that connects and lists the tools is not kept waiting.
+- **Measurement (Apple M4, multilingual-e5-small, translation with qwen3:4b-instruct):**
+  - stdio connection 0.5 s.
+  - First search ~12–13 s (including model loading), later searches 0.7–0.8 s.
+  - A single measurement, indicative.
+- **Tests:**
+  - `tests/test_mcp_server.py`: a real MCP `Client` connects to the server in the same process; the retriever and translator are fakes (no Qdrant and no LLM, runs in CI).
+  - By hand: `search` calls through a real stdio subprocess and the Inspector CLI returned chunks with citations.
+- **A translation problem seen (not changed):** The question "QLoRA ve vLLM ... benzer bir fikri kullanıyor" was translated as "What is the idea they are using ..."; the paper names dropped out of the English query. Since the Turkish dense branch carries the names, chunks came from both papers. A similar example to the translation errors in D32/D35; also a note for per-paper search in G1.
+- **End to end with Claude Desktop (user decision, verified by hand):**
+  - Setup: `mcpServers` in `claude_desktop_config.json`. The full path of `uv` as `command`, the project folder with `--directory`.
+  - In the first try the server did not appear. Cause: the app reads the config file only at startup, and the config was written 13 s after the app was opened (log: "no stdio servers connected"). After quitting with ⌘Q and reopening, it connected ("Connected to paper-assistant (1 tools)").
+  - Question: "QLoRA belleği nasıl azaltıyor?" (How does QLoRA reduce memory?) Claude first read `papers://list`, then called `search` on its own decision (the embedding model loaded at that moment; the app's log does not show a `tools/call` line, but the "paper-assistant: Search" tool call is visible on screen: `docs/images/claude_desktop_mcp.png`).
+  - All 10 numerical/technical claims in the answer were found in the chunk of the labeled page (checked against `data/chunks.jsonl`; e.g. 780 GB → 48 GB p.2, block size 64/256 p.5, limitation p.15).
+  - Flaws: (1) Claude added the section name to the label (`[qlora, s.2, §1 Introduction]`); our `check_citations` looks for an exact match and would count this as "invented". (2) It said "no other paper was found in the database"; wrong (there are 18 papers; only this question's results were from QLoRA).
+  - Privacy: the question and the returned chunks go to the client's model provider. The chunks come from CC BY papers.
+- **Honest summary:** "I exposed the retrieval layer as an MCP server; Claude Desktop uses this tool to give answers with sources (verified by hand); tested with the MCP Inspector and automated tests." The answer quality here is Claude's. It is not mixed with the measured results in the README (qwen3:4b); no measurement was made with Claude Desktop.
 
-### D51. İlk 20 soruya kanıt; oracle bağlam deneyi: hatalar aramadan mı, modelden mi?
-- **Soru (kullanıcı):** qwen3:4b'nin 29/41 sonucu modelden mi, aramadan mı kaynaklı?
-- **Ön koşul: ilk 20 soruya kanıt eklendi.**
-  - Elle doğrulanmış q01–q20'de alıntı yoktu (o zaman `evidence` alanı henüz yoktu, D35). Bu yüzden evidence recall yalnızca 25 soru üzerinden ölçülüyordu.
-  - q01–q16: kaynak sayfanın ayrıştırılmış metninden birebir alıntılar. Tablo sorularında alıntı, tablonun Markdown satırı (ör. `| Ragas | 0.95 | 0.78 | 0.70 |`).
-  - q17–q20: `absent_terms`. Zayıf nokta: q17'de (QLoRA eğitim maliyeti) "dollar" ve "$" kullanılamadı, makaledeki bir sohbet örneğinde geçiyor ("Lee ... charges $33"). Onun yerine "usd", "price", "cost of training". q20'de "1024" kullanılamadı (girdi uzunluğu olarak geçiyor).
-  - **Kontrol betiği açığı kapandı:** `eval.check_evidence` yalnızca `verified: false` soruları kontrol ediyordu; elle doğrulanmış sorulara eklenen alıntılar kontrolsüz kalacaktı. Artık alıntısı olan her soru kontrol ediliyor. Sonuç: 49/49 geçti, iki chunk'a bölünmüş alıntı 0.
-- **Evidence recall'un tabanı değişti (25 → 41 soru):**
+### D51. Evidence for the first 20 questions; the oracle context experiment: do the errors come from search or from the model?
+- **Question (user):** Does qwen3:4b's 29/41 result come from the model or from search?
+- **Prerequisite: evidence was added to the first 20 questions.**
+  - The hand-verified q01–q20 had no quotes (the `evidence` field did not exist yet then, D35). So evidence recall was measured on only 25 questions.
+  - q01–q16: verbatim quotes from the parsed text of the source page. In table questions the quote is the table's Markdown row (e.g. `| Ragas | 0.95 | 0.78 | 0.70 |`).
+  - q17–q20: `absent_terms`. Weak point: in q17 (QLoRA's training cost) "dollar" and "$" could not be used; they appear in a chat example in the paper ("Lee ... charges $33"). Instead "usd", "price", "cost of training". In q20 "1024" could not be used (it appears as the input length).
+  - **A gap in the check script was closed:** `eval.check_evidence` only checked `verified: false` questions; quotes added to hand-verified questions would have stayed unchecked. Now every question with quotes is checked. Result: 49/49 passed, 0 quotes split across two chunks.
+- **The base of evidence recall changed (25 → 41 questions):**
 
-| Retriever | 25 soru (2026-11-28) | 41 soru (2026-12-02) |
+| Retriever | 25 questions (2026-11-28) | 41 questions (2026-12-02) |
 |---|---|---|
-| Dense TR | 0,407 | 0,362 |
-| BM25 EN | 0,353 | 0,370 |
-| Dense TR + BM25 EN | 0,587 | 0,496 |
-| **hybrid_en (varsayılan)** | 0,707 | **0,593** |
+| Dense TR | 0.407 | 0.362 |
+| BM25 EN | 0.353 | 0.370 |
+| Dense TR + BM25 EN | 0.587 | 0.496 |
+| **hybrid_en (default)** | 0.707 | **0.593** |
 
-  - Sayfa düzeyindeki sayılar dört retriever'da birebir aynı çıktı (tekrarlanabilirlik).
-  - Yeni 16 sorunun kendi ortalaması ~0,41: elle yazılmış ilk sorular chunk düzeyinde daha zor (q08, q09: doğru sayfa, yanlış chunk; D28).
-  - Sıralama değişmedi; varsayılan retriever hâlâ en iyisi.
-  - **CI kapısı** `--min-evidence5` 0,67 → 0,57. Kural aynı ("ölçülen değerden yaklaşık bir soru aşağıda", 1/41 ≈ 0,024). Ölçüt gevşetilmedi; tabanı genişledi. Değiştirilmeseydi CI kırmızı olurdu.
-- **Oracle bağlam deneyi (`eval.run --answers --oracle`):**
-  - Her sorunun kanıt alıntılarını içeren chunk'lar bağlamın **başına** konur, kalan yerler normal aramanın sonuçlarıyla 5'e tamamlanır.
-  - Neden doldurma: yalnızca oracle chunk'ları verilseydi bağlam hem kısalır hem temizlenirdi; iki değişken birden değişirdi. Böylece tek fark "kanıt kesin olarak bağlamda".
-  - Aynı model (qwen3:4b-instruct, sıcaklık 0), aynı prompt, canlı çeviri, aynı hakem (gemma3:12b, answer accuracy). "Dokümanda yok" soruları normal aramayla çalıştı: 8/8 doğru ret.
-  - Tekrarlanabilirlik kontrolü: bağlamı baseline ile birebir aynı kalan 5 soruda cevaplar da birebir aynı çıktı.
-- **Sonuç** (41 cevaplanabilir soru; answer accuracy ≥ 0,5):
+  - The page-level numbers came out exactly the same for all four retrievers (reproducibility).
+  - The new 16 questions average ~0.41 on their own: the first, hand-written questions are harder at chunk level (q08, q09: right page, wrong chunk; D28).
+  - The ranking did not change; the default retriever is still the best.
+  - **CI gate** `--min-evidence5` 0.67 → 0.57. Same rule ("about one question below the measured value", 1/41 ≈ 0.024). The measure was not loosened; its base was widened. Without the change CI would have been red.
+- **The oracle context experiment (`eval.run --answers --oracle`):**
+  - The chunks containing each question's evidence quotes are put **at the start** of the context; the remaining places are filled up to 5 with the normal search results.
+  - Why fill: if only the oracle chunks were given, the context would get both shorter and cleaner; two variables would change at once. This way the only difference is "the evidence is certainly in the context".
+  - Same model (qwen3:4b-instruct, temperature 0), same prompt, live translation, same judge (gemma3:12b, answer accuracy). "Not in the document" questions ran with normal search: 8/8 correct refusals.
+  - Reproducibility check: in the 5 questions whose context stayed exactly the same as the baseline, the answers were also exactly the same.
+- **Result** (41 answerable questions; answer accuracy ≥ 0.5):
 
-| | Baseline (gerçek arama) | Oracle (kanıt bağlamda) |
+| | Baseline (real search) | Oracle (evidence in context) |
 |---|---|---|
-| **Doğru** | 29/41 | **35/41** |
-| Ortalama answer accuracy | 0,470 | 0,610 |
-| Tek sayfa | 15/15 | 14/15 |
-| Tablo | 3/10 | **7/10** |
-| Şekil | 4/8 | **7/8** |
-| Karşılaştırma | 7/8 | 7/8 |
+| **Correct** | 29/41 | **35/41** |
+| Mean answer accuracy | 0.470 | 0.610 |
+| Single page | 15/15 | 14/15 |
+| Table | 3/10 | **7/10** |
+| Figure | 4/8 | **7/8** |
+| Comparison | 7/8 | 7/8 |
 
-- **Baseline'ın 12 yanlışının dökümü:**
+- **Breakdown of the baseline's 12 wrong answers:**
 
-| Neden | Sorular | Sayı |
+| Cause | Questions | Count |
 |---|---|---|
-| **Yalnızca arama:** kanıt bağlamda yoktu, verilince doğru | q08, q09, q12, q13, q25, q31, q36 | 7 |
-| **Yalnızca model:** kanıt bağlamdaydı, yine yanlış | q32, q33, q45 | 3 |
-| **İkisi:** kanıt yoktu, verilince de yanlış | q11, q15 | 2 |
+| **Search only:** the evidence was not in the context; correct once given | q08, q09, q12, q13, q25, q31, q36 | 7 |
+| **Model only:** the evidence was in the context, still wrong | q32, q33, q45 | 3 |
+| **Both:** no evidence, and still wrong once given | q11, q15 | 2 |
 
-  - Oracle ile doğruya dönen 7 cevap elle okundu, hepsi gerçekten doğru (q31'de fark yazılmamış, sayılar doğru).
-  - q23 ters yöne döndü (0,5 → 0,25): iki cevap da özünde aynı ("Hayır", ama ~100B ölçek bulgusu eksik). Model hatası değil, hakemin sınır gürültüsü. Tek koşuda ±1 soru oynama bekleniyor.
-- **Yorum:**
-  - **Hataların çoğu aramadan.** Arama kusursuz olsa 4B model 29 → 35/41 olurdu. Karşılaştırma: aynı (gerçek) aramayla 14B model 33/41 (D48). Yani bu derlemde **aramayı iyileştirmek, modeli 3,5 kat büyütmekten daha fazla kazandırabilir**. Projenin "zorluk aramada" ilkesini sayıyla destekliyor. (Dikkat: 35/41 hakem sayısı, 33/41 hakem + bir elle düzeltme; ikisi de tek koşu.)
-  - **Kalan model hatalarının 4/6'sı gereksiz ret:** q11, q15, q32, q45'te kanıt bağlamdayken model "Dokümanda bulamadım." diyor. 4B, prompt'taki "bağlamda yoksa reddet" kuralını fazla katı uyguluyor. Diğer ikisi (q23, q33) yanlış okuma/hesap.
-  - **Tablo darboğazı ikiye bölünüyor:** 3/10 → 7/10'luk kısım arama (gerekli satır gelmiyordu: q08, q09, q25, q31); kalan 3 tablo hatası (q32, q33, q45) model. D36'daki "darboğaz LLM'in tablo okuması" teşhisi yalnızca kısmen doğruymuş.
-- **Bundan çıkan öncelikler:**
-  1. Arama: tablo ve şekil chunk'larının doğru satıra/altyazıya ulaşması (tablo altyazı tekrarı, D36; şekil sorularında R@1 = 0).
-  2. Model tarafında ölçülebilir küçük bir adım: gereksiz retleri azaltacak bir prompt değişikliği. Doğru ret oranı (8/8) bozulmamalı.
-  3. G1 (LangGraph) bu bulguya göre şekillenir: ret gelince yeniden arama döngüsü, kanıt bağlamdayken gereksiz reddi düzeltemez (sorgu değil, model sorunu). Makale başına arama ise karşılaştırma sorularında (7/8 → 7/8, değişmedi) kazanç vaat etmiyor; q15'in sorunu iki tarafta da.
-- **Sınırlar:** Tek koşu, tek hakem (gemma3:12b, sayılarda cömert olabilir). Oracle, kanıtı bağlamın başına koyuyor; "doğru chunk birinci sırada" da olası bir yardım (sıra etkisi ayrıca ölçülmedi). Kanıt alıntılarını ilk 20 soru için Claude seçti; elle doğrulanmış cevaplarla tutarlı ve betikle sayfada bulunduğu kontrol edildi.
+  - The 7 answers that turned correct with the oracle were read by hand; all are really correct (in q31 the difference is not written, the numbers are correct).
+  - q23 moved the other way (0.5 → 0.25): both answers are essentially the same ("No", but the ~100B scale finding is missing). Not a model error but the judge's borderline noise. A ±1-question swing is expected in a single run.
+- **Interpretation:**
+  - **Most errors come from search.** With perfect search, the 4B model would go from 29 to 35/41. For comparison: with the same (real) search, the 14B model gets 33/41 (D48). So on this corpus **improving search can pay more than making the model 3.5× larger**. This supports the project's "the hard part is search" principle with numbers. (Note: 35/41 is a judge count, 33/41 a judge count + one hand correction; both single runs.)
+  - **4/6 of the remaining model errors are needless refusals:** in q11, q15, q32, q45 the model says "Dokümanda bulamadım." with the evidence in the context. The 4B applies the prompt's "refuse if it is not in the context" rule too strictly. The other two (q23, q33) are misreading/miscalculation.
+  - **The table bottleneck splits in two:** the 3/10 → 7/10 part is search (the needed row did not arrive: q08, q09, q25, q31); the remaining 3 table errors (q32, q33, q45) are the model. The diagnosis "the bottleneck is the LLM's table reading" from D36 was only partly right.
+- **The resulting priorities:**
+  1. Search: table and figure chunks should reach the right row/caption (table caption repetition, D36; R@1 = 0 on figure questions).
+  2. A small measurable step on the model side: a prompt change that reduces needless refusals. The correct refusal rate (8/8) must not get worse.
+  3. G1 (LangGraph) is shaped by this finding: a re-search loop on refusal cannot fix a needless refusal with the evidence in the context (a model problem, not a query problem). Per-paper search does not promise a gain on comparison questions (7/8 → 7/8, unchanged); q15's problem is on both sides.
+- **Limits:** Single run, single judge (gemma3:12b, possibly generous with numbers). The oracle puts the evidence at the start of the context; "the right chunk at rank 1" may also help (the order effect was not measured separately). Claude chose the evidence quotes for the first 20 questions; they are consistent with the hand-verified answers and a script checked that they are on the page.
 
-### D52. Arama tarafı: reranker yeniden ölçüldü, bağlam 5 → 8 denendi; varsayılanlar değişmedi
-- **Bağlam:** D51'e göre 12 yanlışın 7'si arama kaynaklı. Önce teşhis, sonra en ucuz kaldıraçlar.
-- **Teşhis** (kaçırılan kanıt chunk'ının sırası; birleşik liste ve her kol ayrı, kayıtlı çevirilerle):
-  - q36, q25, q31, q12: birleşik listede **6.–10.** sırada. Bağlam 5'te kesildiği için modele ulaşmıyor.
-  - q13 ve q11: **BM25'te 1.** sırada, ama iki dense kol bulamadığı için RRF'de 14. ve 28.'ye düşüyor. `hybrid_en`'de dense'in 3 oydan 2'si var (D32). q11'de ayrıca çeviri hatası ("deneme" → "trial").
-  - q09: Tablo 13'ün (Recall@20) parçaları, aranan Tablo 2'nin (Recall@100) önüne geçiyor. q08: Self-RAG Tablo 2'nin neredeyse aynı parçaları (D36). q15: Ragas'ın faithfulness tanımı hiçbir kolda üst sıralarda değil (49.).
-- **1. Reranker, 41 soruyla yeniden (hızlı eval, D33):**
+### D52. The search side: reranker re-measured, context 5 → 8 tried; the defaults did not change
+- **Context:** According to D51, 7 of the 12 wrong answers come from search. First a diagnosis, then the cheapest levers.
+- **Diagnosis** (rank of the missed evidence chunk; the fused list and each branch separately, with stored translations):
+  - q36, q25, q31, q12: at ranks **6–10** in the fused list. They do not reach the model because the context is cut at 5.
+  - q13 and q11: **rank 1 in BM25**, but they fall to 14 and 28 in RRF because the two dense branches do not find them. In `hybrid_en` dense has 2 of 3 votes (D32). q11 also has a translation error ("deneme" → "trial").
+  - q09: the pieces of Table 13 (Recall@20) get ahead of the sought Table 2 (Recall@100). q08: the near-identical pieces of Self-RAG's Table 2 (D36). q15: Ragas's definition of faithfulness is not near the top in any branch (rank 49).
+- **1. The reranker, again with 41 questions (fast eval, D33):**
 
-| hybrid_en | ev_recall@1 | ev_recall@3 | ev_recall@5 | ev_recall@10 | Gecikme (ortanca) |
+| hybrid_en | ev_recall@1 | ev_recall@3 | ev_recall@5 | ev_recall@10 | Latency (median) |
 |---|---|---|---|---|---|
-| Reranker yok | 0,159 | 0,337 | **0,593** | 0,715 | 48 ms |
-| + ms-marco-MiniLM (EN) | 0,191 | 0,451 | 0,589 | 0,760 | 150 ms |
-| + bge-reranker-v2-m3 | 0,297 | 0,541 | 0,598 | 0,756 | 2,7 sn |
+| No reranker | 0.159 | 0.337 | **0.593** | 0.715 | 48 ms |
+| + ms-marco-MiniLM (EN) | 0.191 | 0.451 | 0.589 | 0.760 | 150 ms |
+| + bge-reranker-v2-m3 | 0.297 | 0.541 | 0.598 | 0.756 | 2.7 s |
 
-  - Reranker kanıtı ilk 5'in **içinde** yukarı taşıyor (@1, @3), ama ilk 5'e yeni kanıt sokmuyor (@5 aynı). Karar değişmedi: varsayılan kapalı.
-- **2. Bağlam 5 → 8 (`CONTEXT_K`, artık ayar):** Evidence recall @5'te 0,593, @10'da 0,715; kanıtların bir kısmı 6–10. sırada bekliyor. Cevap eval'i ve hakem (gemma3:12b, answer accuracy):
+  - The reranker moves evidence up **within** the top 5 (@1, @3), but brings no new evidence into the top 5 (@5 the same). The decision did not change: off by default.
+- **2. Context 5 → 8 (`CONTEXT_K`, now a setting):** Evidence recall is 0.593 at @5 and 0.715 at @10; part of the evidence waits at ranks 6–10. Answer eval and judge (gemma3:12b, answer accuracy):
 
-| qwen3:4b-instruct, hybrid_en | 5 chunk | 8 chunk |
+| qwen3:4b-instruct, hybrid_en | 5 chunks | 8 chunks |
 |---|---|---|
-| Doğru (≥ 0,5) | 29/41 | 30/41 |
-| Ortalama answer accuracy | 0,470 | 0,506 |
-| Tablo / şekil / karşılaştırma / tek sayfa | 3/10 · 4/8 · 7/8 · 15/15 | 4/10 · 6/8 · 6/8 · 14/15 |
-| Doğru ret | 8/8 | 8/8 |
-| Uydurma kaynak etiketi | 0 | 2 (q28, q42) |
-| Gecikme ortanca | 9,9 sn | 11,4 sn |
+| Correct (≥ 0.5) | 29/41 | 30/41 |
+| Mean answer accuracy | 0.470 | 0.506 |
+| Table / figure / comparison / single page | 3/10 · 4/8 · 7/8 · 15/15 | 4/10 · 6/8 · 6/8 · 14/15 |
+| Correct refusal | 8/8 | 8/8 |
+| Invented citation label | 0 | 2 (q28, q42) |
+| Latency median | 9.9 s | 11.4 s |
 
-  - Kazanılan: q12, q31, q36 (kanıt artık bağlamda). Kaybedilen: q39 (daha uzun bağlamda reddetti), q23 (hakem sınır gürültüsü, D51'de de aynı soru oynamıştı).
-  - **Net +1, tek koşunun gürültü payı (±1) içinde.** Bedeli: ~%15 gecikme, 2 bozuk kaynak etiketi (q28 `[ares, s.1]` bölümsüz; daha çok etiket, daha çok karışıklık).
-  - **Asıl bulgu:** 8 chunk'la kanıtı tamamen bağlamda olduğu halde reddedilen sorular arttı: q25 (2/2), q45 (2/2), q32 (1/1), q39 (2/3). Arama kanıtı getirse bile 4B'nin gereksiz reddi (D51) kazancı yiyor.
-- **Karar:** `CONTEXT_K` 5'te kalıyor. 8, ölçülebilir bir kazanç göstermedi.
-- **Sonraki adım:** Darboğaz artık açıkça modelin gereksiz reddi. Bağlamı büyütmek veya yeniden sıralamak, bu düzelmeden kazanç getirmiyor. Önce ret davranışı için ölçülen bir prompt değişikliği; sonra (gerekirse) RRF'de BM25'in ağırlığı (q13, q11) ve tablo chunk yapısı (q08, q09).
-- **Sınırlar:** Tek koşu, tek hakem; 8 dışında bir değer (6, 7) denenmedi.
+  - Gained: q12, q31, q36 (the evidence is now in the context). Lost: q39 (refused with the longer context), q23 (judge borderline noise; the same question also flipped in D51).
+  - **Net +1, within a single run's noise (±1).** Cost: ~15% latency, 2 broken citation labels (q28 `[ares, s.1]` without a section; more labels, more confusion).
+  - **The main finding:** with 8 chunks, more questions were refused although their evidence was fully in the context: q25 (2/2), q45 (2/2), q32 (1/1), q39 (2/3). Even when search brings the evidence, the 4B's needless refusal (D51) eats the gain.
+- **Decision:** `CONTEXT_K` stays at 5. 8 did not show a measurable gain.
+- **Next step:** The bottleneck is now clearly the model's needless refusal. Growing or reordering the context brings no gain until this is fixed. First a measured prompt change for the refusal behavior; then (if needed) BM25's weight in RRF (q13, q11) and the table chunk structure (q08, q09).
+- **Limits:** Single run, single judge; no value other than 8 (6, 7) was tried.
 
-### D53. Gereksiz ret için prompt v2: kazanç yok, v1 kalıyor
-- **Bağlam:** D51 ve D52'ye göre kalan model hatalarının çoğu gereksiz ret: kanıt bağlamdayken 4B "Dokümanda bulamadım." diyor. Hipotez: prompt'taki "yalnızca bağlamda **yazan** bilgiler" (kural 1) ve "bağlam cevabı içermiyorsa reddet" (kural 3) birlikte, "cevap hazır yazmıyorsa reddet" diye okunuyor. Reddedilen soruların çoğu cevabı türetmeyi gerektiriyordu: fark (q25, q45), oran (q32), iki parçayı birleştirme (q15, q39).
-- **Değişiklik (v2, `app/ask.py` `SYSTEM_PROMPT_V2`):**
-  - Parçaları birleştirmeye ve bağlamdaki sayılarla basit hesap (fark, oran) yapmaya açık izin; kullanılan sayılar gösterilir.
-  - Markdown tablolarda değer satır ve sütun başlığına göre okunur.
-  - Ret yalnızca "cevap için gereken bilgiler" bağlamda yoksa; türetilebilen bilgi bağlamda sayılır.
-  - Kısmi cevap kuralı bilerek eklenmedi: iki değişiklik aynı anda ölçülürse hangisinin etkilediği ayrılamaz.
-  - `PROMPT_VERSION` ayarı (`v1` | `v2`, varsayılan `v1`); sonuç dosyası adına `_promptv2` eklenir.
-- **Ölçüm** (qwen3:4b-instruct, hybrid_en, 5 chunk; hakem gemma3:12b, answer accuracy ≥ 0,5; M4 MacBook Air, Ollama):
+### D53. Prompt v2 against needless refusals: no gain, v1 stays
+- **Context:** According to D51 and D52, most remaining model errors are needless refusals: the 4B says "Dokümanda bulamadım." with the evidence in the context. Hypothesis: the prompt's "use only facts **stated** in the context" (rule 1) and "if the context does not contain the answer, refuse" (rule 3) are read together as "refuse unless the answer is written out". Most refused questions needed the answer to be derived: a difference (q25, q45), a ratio (q32), combining two passages (q15, q39).
+- **Change (v2, `app/ask.py` `SYSTEM_PROMPT_V2`):**
+  - Explicit permission to combine passages and to compute simple results (differences, ratios) from numbers in the context; the numbers used are shown.
+  - In Markdown tables, a value is read by its row and column header.
+  - Refuse only if "the facts needed for the answer" are not in the context; facts that can be derived count as being in the context.
+  - A partial-answer rule was left out on purpose: if two changes are measured at once, which one had the effect cannot be separated.
+  - `PROMPT_VERSION` setting (`v1` | `v2`, default `v1`); `_promptv2` is added to the result file name.
+- **Measurement** (qwen3:4b-instruct, hybrid_en, 5 chunks; judge gemma3:12b, answer accuracy ≥ 0.5; M4 MacBook Air, Ollama):
 
 | | v1 | v2 |
 |---|---|---|
-| Doğru | 29/41 | 29/41 |
-| Ortalama answer accuracy | 0,470 | 0,494 |
-| Tablo / şekil / karşılaştırma / tek sayfa | 3/10 · 4/8 · 7/8 · 15/15 | 4/10 · 4/8 · 6/8 · 15/15 |
-| Doğru ret ("dokümanda yok") | 8/8 | 8/8 |
-| Cevaplanabilir sorularda ret | 11 | 10 (+2 kısmi) |
-| Uydurma kaynak etiketi | 0 | 1 (q33) |
-| Gecikme ortanca | 9,9 sn | 9,8 sn |
+| Correct | 29/41 | 29/41 |
+| Mean answer accuracy | 0.470 | 0.494 |
+| Table / figure / comparison / single page | 3/10 · 4/8 · 7/8 · 15/15 | 4/10 · 4/8 · 6/8 · 15/15 |
+| Correct refusal ("not in the document") | 8/8 | 8/8 |
+| Refusals on answerable questions | 11 | 10 (+2 partial) |
+| Invented citation label | 0 | 1 (q33) |
+| Latency median | 9.9 s | 9.8 s |
 
-  - Yer değiştiren: q32 düzeldi (0 → 0,75), q39 bozuldu (0,5 → 0, artık ret).
-  - q32'nin "düzelmesi" zayıf: cevap önce yanlış bir hesapla ("0,61 kat") başlıyor, sonra doğru sonuca (1,83 kat) dönüyor. Hakem son cevabı ödüllendirdi; kullanıcı ilk satırı okursa yanlış sayıyı alır.
-  - **Hedeflenen q25 ve q45 hâlâ ret.** q45'te kanıt tablosu bağlamın ilk parçası ve temiz, yine ret.
-- **Teşhis (asıl bulgu):**
-  - Retler **ifade biçimine** bağlı. 11 `inference` sorusunun 5'i (q15, q25, q32, q39, q45) reddediliyor. Bu sorular tablodaki adları kullanmıyor: "en küçük model" = `mE5small`, "kelime eşleşmesine dayalı klasik yöntem" = `BM25`. Model sorunun ifadesini bağlamdaki ada bağlayamıyor.
-  - **Aynı v1 prompt'uyla 14B (qwen2.5:14b, D48) bu beşinin hepsini cevaplıyor** (hakem 0,5–0,75; ör. q45: "mE5small ... BM25'i 21.5 nDCG@10 puanla geride bırakıyor"). Yani sorun prompt'un yazılışı değil, 4B'nin kapasitesi.
-- **Karar:** Varsayılan v1 kalıyor. v2 ölçülebilir kazanç göstermedi (29 = 29, ±1 gürültü), bir uydurma etiket ve çelişkili bir cevap getirdi. v2 kodda karşılaştırma için duruyor.
-- **Sonuç ve seçenekler:** 4B ile kalan hatalar artık iki gruba ayrılıyor: arama (q08, q09, q13, q11: kanıt bağlama girmiyor) ve küçük modelin ifade eşleştirme sınırı (inference soruları). İkincisi prompt'la değil, model seçimiyle (14B: daha doğru, daha yavaş, D48) veya eğitimle (LoRA, genişletilmiş kapsam) çözülür.
-- **Sınırlar:** Tek koşu, tek hakem; tek bir prompt varyantı denendi. Sayılar için hakem cömert olabilir (q32).
+  - Swapped: q32 fixed (0 → 0.75), q39 broke (0.5 → 0, now a refusal).
+  - q32's "fix" is weak: the answer starts with a wrong calculation ("0.61 times"), then turns to the right result (1.83 times). The judge rewarded the final answer; a user reading the first line gets the wrong number.
+  - **The targeted q25 and q45 are still refused.** In q45 the evidence table is the first piece of the context and clean, yet refused.
+- **Diagnosis (the main finding):**
+  - The refusals depend on **wording**. 5 of the 11 `inference` questions (q15, q25, q32, q39, q45) are refused. These questions do not use the names in the table: "the smallest model" = `mE5small`, "the classic method based on word matching" = `BM25`. The model cannot link the question's wording to the name in the context.
+  - **With the same v1 prompt, the 14B (qwen2.5:14b, D48) answers all five of them** (judge 0.5–0.75; e.g. q45: "mE5small beats BM25 by 21.5 nDCG@10 points"). So the problem is not how the prompt is written but the 4B's capacity.
+- **Decision:** The default stays v1. v2 showed no measurable gain (29 = 29, ±1 noise) and brought one invented label and a self-contradicting answer. v2 stays in the code for comparison.
+- **Result and options:** With the 4B, the remaining errors now fall into two groups: search (q08, q09, q13, q11: the evidence does not enter the context) and the small model's limit in matching wording (inference questions). The second is solved not with the prompt but with the choice of model (14B: more accurate, slower, D48) or with training (LoRA, extended scope).
+- **Limits:** Single run, single judge; only one prompt variant was tried. The judge may be generous with numbers (q32).
 
-### D54. RRF'de BM25 ağırlığı: artırmak kötüleştiriyor, 1 kalıyor
-- **Bağlam:** D52 teşhisi: q13 ve q11'in kanıtı BM25'te 1. sırada, ama `hybrid_en`'de dense'in 3 oydan 2'si olduğu için birleşik listede 14. ve 28.'ye düşüyor. Hipotez: BM25 koluna daha fazla ağırlık vermek bu kanıtları ilk 5'e taşır.
-- **Değişiklik:** `BM25_WEIGHT` ayarı (varsayılan 1); dense kollar 1, BM25 kolu `bm25_weight` ağırlık alır. RRF puanı: `Σ ağırlık / (60 + sıra)`. `EnsembleRetriever` ağırlıkları normalize etmeden bu formülle kullanıyor (langchain-classic kaynak kodundan doğrulandı). Hızlı eval: `--bm25-weight`; sonuç dosyası adına `_bm25w2` gibi eklenir.
-  - Eski eşit ağırlıklar (1/3) ile yeni 1'ler aynı sıralamayı verir (yalnızca oran önemli). Doğrulandı: w=1 koşusu 12-02 baseline'ıyla aynı sayıları verdi.
-- **Ölçüm** (hızlı eval, 41 soru, kayıtlı çeviriler, depth 20, multilingual-e5-small; M4 MacBook Air):
+### D54. BM25's weight in RRF: raising it makes things worse, it stays 1
+- **Context:** The D52 diagnosis: the evidence of q13 and q11 is at rank 1 in BM25, but because dense has 2 of 3 votes in `hybrid_en`, it falls to 14 and 28 in the fused list. Hypothesis: giving the BM25 branch more weight brings these evidence chunks into the top 5.
+- **Change:** `BM25_WEIGHT` setting (default 1); dense branches weigh 1, the BM25 branch `bm25_weight`. RRF score: `Σ weight / (60 + rank)`. `EnsembleRetriever` uses the weights in this formula without normalizing them (verified in the langchain-classic source code). Fast eval: `--bm25-weight`; added to the result file name as e.g. `_bm25w2`.
+  - The old equal weights (1/3) and the new 1s give the same ranking (only the ratio matters). Verified: the w=1 run gave the same numbers as the 12-02 baseline.
+- **Measurement** (fast eval, 41 questions, stored translations, depth 20, multilingual-e5-small; M4 MacBook Air):
 
-| BM25 ağırlığı | ev_recall@1 | ev_recall@3 | ev_recall@5 | ev_recall@10 | Sayfa R@5 | MRR |
+| BM25 weight | ev_recall@1 | ev_recall@3 | ev_recall@5 | ev_recall@10 | Page R@5 | MRR |
 |---|---|---|---|---|---|---|
-| **1 (şu an)** | 0,159 | 0,337 | **0,593** | 0,715 | 0,780 | 0,539 |
-| 1,5 | 0,159 | 0,329 | 0,520 | 0,724 | 0,768 | 0,534 |
-| 2 | 0,175 | 0,329 | 0,520 | 0,699 | 0,793 | 0,547 |
-| 3 | 0,199 | 0,289 | 0,480 | 0,646 | 0,793 | 0,575 |
+| **1 (current)** | 0.159 | 0.337 | **0.593** | 0.715 | 0.780 | 0.539 |
+| 1.5 | 0.159 | 0.329 | 0.520 | 0.724 | 0.768 | 0.534 |
+| 2 | 0.175 | 0.329 | 0.520 | 0.699 | 0.793 | 0.547 |
+| 3 | 0.199 | 0.289 | 0.480 | 0.646 | 0.793 | 0.575 |
 
-  - w=2'de kazanılan: q11. Kaybedilen: q05, q26, q37, q44. w=3'te ek olarak q03 ve q28 kayboluyor.
-  - Sayfa düzeyi R@5 ve MRR hafifçe artıyor, ama modele ulaşan şey chunk; chunk düzeyindeki evidence recall@5 düşüyor.
-- **Neden q13 w=3'te bile gelmiyor:** Ağırlık yalnızca kanıtı değil, BM25 listesindeki her chunk'ı yükseltiyor. w=3'te 1. sıraya `qlora-0034` çıkıyor: BM25'te 2. ve iki dense listede de var (3/62 + dense puanları > 3/61). RRF birden fazla kolun bulduğu chunk'ı ödüllendirir; ağırlık ne olursa olsun, yalnızca BM25'in bulduğu bir chunk üç kolun ortak adayını genellikle yenemez. q13'ün gerçek sorunu: dense iki dilde de şekil chunk'ını (`qlora-0010`) bulmuyor.
-- **Karar:** `BM25_WEIGHT` 1'de kalıyor. Cevap eval'i çalıştırılmadı: retrieval kötüleştiği için gerek yok.
-- **Ders:** Tek tek sorulara bakarak kurulan hipotez (q13, q11) toplamda tersine çalıştı. Dense'in 2 oyu, BM25'in kaçırdığı eş anlamlı ifadeleri (paraphrase) kurtarıyor; o soruları kaybettik.
-- **Sınırlar:** Yalnızca 1–3 arası 4 değer; 1'den küçük değer denenmedi (dense'in ağırlığı artar: `dense_tr_en` zaten ölçülmüş, D46).
+  - Gained at w=2: q11. Lost: q05, q26, q37, q44. At w=3, q03 and q28 are lost as well.
+  - Page-level R@5 and MRR rise slightly, but what reaches the model is the chunk; chunk-level evidence recall@5 drops.
+- **Why q13 does not come even at w=3:** The weight raises not only the evidence but every chunk in the BM25 list. At w=3, rank 1 goes to `qlora-0034`: 2nd in BM25 and also in both dense lists (3/62 + dense scores > 3/61). RRF rewards a chunk found by several branches; whatever the weight, a chunk found only by BM25 usually cannot beat a candidate common to all three branches. q13's real problem: dense does not find the figure chunk (`qlora-0010`).
+- **Decision:** `BM25_WEIGHT` stays at 1. The answer eval was not run: search got worse, so there is no need.
+- **Lesson:** A hypothesis built by looking at individual questions (q13, q11) worked the other way in total. Dense's 2 votes rescue paraphrases that BM25 misses; we lost those questions.
+- **Limits:** Only 4 values between 1 and 3; values below 1 were not tried (dense's weight would grow: `dense_tr_en` was already measured, D46).
 
-### D55. G1 ön ölçümü: makale başına arama karşılaştırma sorularını iyileştirmiyor
-- **Bağlam:** Sade plandaki G1 grafı, karşılaştırma sorularını bir LLM router ile makalelere ayırıp her makalede ayrı arama yapacaktı. Gerekçe: karşılaştırma en zayıf tür (evidence recall@5 0,417, 8 soru) ve bazı sorularda ilk 5 tek makaleyle doluyor (q28: 5/5 ares, q29: 5/5 self_consistency, q46: 5/5 reflexion). Grafı kurmadan önce **üst sınır** ölçüldü: router yerine eval setindeki doğru makaleler verildi (oracle router). Router mükemmel olsa bile kazanç yoksa graf gereksiz.
-- **Ölçüm** (8 karşılaştırma sorusu, kayıtlı çeviriler, hybrid_en; tek seferlik betik, LLM: qwen3:4b-instruct, M4 MacBook Air):
+### D55. G1 pre-measurement: per-paper search does not improve comparison questions
+- **Context:** The G1 graph in the simple plan was going to split comparison questions into papers with an LLM router and search each paper separately. Rationale: comparison is the weakest type (evidence recall@5 0.417, 8 questions) and in some questions the top 5 are filled by one paper (q28: 5/5 ares, q29: 5/5 self_consistency, q46: 5/5 reflexion). Before building the graph, the **upper bound** was measured: instead of the router, the right papers from the eval set were given (an oracle router). If there is no gain even with a perfect router, the graph is unnecessary.
+- **Measurement** (8 comparison questions, stored translations, hybrid_en; a one-off script, LLM: qwen3:4b-instruct, M4 MacBook Air):
 
-| Yöntem | evidence recall@5 |
+| Method | evidence recall@5 |
 |---|---|
-| Baseline (hybrid_en, ilk 5) | **0,417** |
-| Makale başına süzme: birleşik sıralamadan her makalenin chunk'ları, sırayla (A1, B1, A2, …) | 0,375 |
-| Alt sorgu: LLM her makale için ayrı İngilizce sorgu yazar, her makalede ayrı arama | 0,292 |
+| Baseline (hybrid_en, top 5) | **0.417** |
+| Per-paper filtering: each paper's chunks from the fused ranking, in turn (A1, B1, A2, …) | 0.375 |
+| Sub-queries: the LLM writes a separate English query per paper, separate search in each paper | 0.292 |
 
-- **Neden işe yaramıyor:**
-  - Kanıt kendi makalesinin içinde bile üst sıralarda değil: q14 `e5` 18., q15 `ragas` 14., q39 `contriever` 33., q47 `vllm` 37. sırada. Makale filtresi doğru makaleyi seçiyor, ama o makalenin içinde yanlış sorguyla arıyor.
-  - Bütün soru tek sorgu olarak her iki tarafın terimlerini birlikte taşıyor; kanıt cümleleri ise başka kelimelerle yazılmış (Contriever: "samples independently two spans from a document").
-  - 4B'nin alt sorguları genel kalıyor ve sık sık makale başlığını sorguya kopyalıyor (q16, q46, q47); başlık kelimeleri her chunk'la eşleşip sıralamayı bozuyor.
-- **Karar:** G1'deki `route` + makale başına arama yapılmıyor. Router'ın kendisi ölçülmeden, üst sınırı baseline'ın altında kaldığı için elendi.
-- **Ders:** Pahalı bir bileşen (LLM router, graf) kurmadan önce onun mükemmel çalıştığı durumu (oracle) ölçmek, kazanç olup olmadığını ucuza gösteriyor. D51'deki oracle bağlam deneyiyle aynı yöntem.
-- **Sınırlar:** 8 soru, tek koşu, tek bir alt sorgu prompt'u. Daha güçlü bir modelin yazacağı alt sorgular denenmedi.
+- **Why it does not work:**
+  - The evidence is not near the top even within its own paper: q14 `e5` rank 18, q15 `ragas` 14, q39 `contriever` 33, q47 `vllm` 37. The paper filter picks the right paper, but searches inside it with the wrong query.
+  - The whole question as one query carries the terms of both sides together; the evidence sentences are written with other words (Contriever: "samples independently two spans from a document").
+  - The 4B's sub-queries stay generic and often copy the paper title into the query (q16, q46, q47); title words match every chunk and disturb the ranking.
+- **Decision:** G1's `route` + per-paper search is not built. It was eliminated without measuring the router itself, because its upper bound stayed below the baseline.
+- **Lesson:** Before building an expensive component (an LLM router, a graph), measuring the case where it works perfectly (oracle) cheaply shows whether there is any gain. The same method as the oracle context experiment in D51.
+- **Limits:** 8 questions, single run, a single sub-query prompt. Sub-queries written by a stronger model were not tried.
 
-### D56. LangGraph: ret gelince ek bağlamla bir kez daha dene (G1)
-- **Bağlam:** D55 makale başına aramayı eledi. Ölçümlerden kalan, hedeflenebilir zayıflık: q12, q31, q36'nın kanıtı birleşik listede 6.–10. sırada (D52). Bağlamı herkese 8 yapmak bunları kazandırdı, ama bütün sorularda gecikme ve 2 uydurma etiket getirdi. Fikir: ek bağlamı yalnızca model reddettiğinde vermek.
-- **LangGraph nedir:** Akışı bir graf olarak tanımlar.
-  - **State:** Düğümlerin okuduğu ortak sözlük (`TypedDict`). Her düğüm yalnızca değiştirdiği anahtarları döndürür, LangGraph bunları state'e birleştirir.
-  - **Node:** Sıradan bir fonksiyon.
-  - **Edge:** Sırayı sabitler. **Koşullu edge:** state'e bakan bir fonksiyon sonraki düğümü seçer; döngüler bununla kurulur.
-  - `compile()` grafı bir LangChain Runnable'a çevirir (`invoke`, Langfuse callback'leri aynen çalışır).
-- **Graf (`app/graph.py`):**
+### D56. LangGraph: one more try with extra context on refusal (G1)
+- **Context:** D55 eliminated per-paper search. The remaining weakness that can be targeted from the measurements: the evidence of q12, q31, q36 is at ranks 6–10 in the fused list (D52). Giving everyone 8 chunks won these, but brought latency and 2 invented labels on all questions. The idea: give extra context only when the model refuses.
+- **What LangGraph is:** It defines the flow as a graph.
+  - **State:** the shared dictionary the nodes read (`TypedDict`). Each node returns only the keys it changes, and LangGraph merges them into the state.
+  - **Node:** an ordinary function.
+  - **Edge:** fixes the order. **Conditional edge:** a function that looks at the state picks the next node; loops are built with it.
+  - `compile()` turns the graph into a LangChain Runnable (`invoke`, Langfuse callbacks work as before).
+- **The graph (`app/graph.py`):**
 
 ```
-START → retrieve (ilk 10 chunk) → answer (ilk 5 ile) → tam ret ve 1. deneme? ─ hayır → END
-                                      ▲                         │ evet
-                                      └── expand (10 chunk) ◄───┘
+START → retrieve (top 10 chunks) → answer (with the top 5) → full refusal on the 1st try? ─ no → END
+                                      ▲                                     │ yes
+                                      └──────── expand (10 chunks) ◄────────┘
 ```
 
-  - Arama ve cevap üretimi `app/ask.py`'deki kodun aynısı (`build_search_chain`, `build_generate`); baseline'dan tek fark akış.
-  - İlk denemenin bağlamı baseline'la birebir aynı: k=10 listesinin ilk 5'i, k=5 listesiyle aynı (aynı derinlikte birleşik sıralama).
-  - **Karar deterministik** (`answer_kind`), LLM'e bırakılmadı. Yeni sorgu yazılmıyor: 4B'nin yazdığı sorgular aramayı kötüleştirdi (D55).
-  - En fazla bir ek deneme (`attempts == 1` şartı, testli). Kısmi cevaplar tekrar denenmez.
-- **Neden serbest ajan değil:** 4B'nin araç çağırma güvenilirliği ölçülmedi; deterministik dallanma test edilebilir ve eval'de tekrarlanabilir. Graf, "ne zaman daha fazla bağlam" kararını ucuz bir kuralla veriyor.
-- **Ölçüm** (49 soru; qwen3:4b-instruct, hybrid_en, 5 → 10 chunk, prompt v1; hakem gemma3:12b, answer accuracy ≥ 0,5; M4 MacBook Air, Ollama):
+  - Search and answer generation are the same code as in `app/ask.py` (`build_search_chain`, `build_generate`); the only difference from the baseline is the flow.
+  - The first try's context is exactly the same as the baseline's: the top 5 of the k=10 list equal the k=5 list (the same fused ranking at the same depth).
+  - **The decision is deterministic** (`answer_kind`), not left to the LLM. No new query is written: queries written by the 4B made search worse (D55).
+  - At most one extra try (the `attempts == 1` condition, tested). Partial answers are not retried.
+- **Why not a free agent:** The 4B's tool-calling reliability was not measured; deterministic branching is testable and repeatable in the eval. The graph makes the "when to give more context" decision with a cheap rule.
+- **Measurement** (49 questions; qwen3:4b-instruct, hybrid_en, 5 → 10 chunks, prompt v1; judge gemma3:12b, answer accuracy ≥ 0.5; M4 MacBook Air, Ollama):
 
-| | Baseline (zincir) | Graf |
+| | Baseline (chain) | Graph |
 |---|---|---|
-| **Doğru** | 29/41 | **32/41** |
-| Ortalama answer accuracy | 0,470 | 0,518 |
-| Tablo / şekil / karşılaştırma / tek sayfa | 3/10 · 4/8 · 7/8 · 15/15 | 4/10 · 6/8 · 7/8 · 15/15 |
-| Doğru ret ("dokümanda yok") | 8/8 | 8/8 |
-| Uydurma kaynak etiketi | 0 | 0 |
-| İkinci denemeye giren | – | 19/49 (11 cevaplanabilir + 8 "dokümanda yok") |
-| Gecikme ortanca / p95 | 9,9 / 22,4 sn | 12,0 / 29,8 sn |
+| **Correct** | 29/41 | **32/41** |
+| Mean answer accuracy | 0.470 | 0.518 |
+| Table / figure / comparison / single page | 3/10 · 4/8 · 7/8 · 15/15 | 4/10 · 6/8 · 7/8 · 15/15 |
+| Correct refusal ("not in the document") | 8/8 | 8/8 |
+| Invented citation label | 0 | 0 |
+| Got a second try | – | 19/49 (11 answerable + 8 "not in the document") |
+| Latency median / p95 | 9.9 / 22.4 s | 12.0 / 29.8 s |
 
-  - **Kazanılan:** q12 (0 → 0,75), q36 (0 → 0,5), q31 (0 → 0,5). **Kaybedilen: yok.** İlk denemede cevaplanan 30 sorunun türü 30/30 baseline'la aynı.
-  - D52'deki 8 chunk denemesinden farkı: orada +3 / −2 ve 2 uydurma etiket vardı; burada ek bağlam yalnızca ret gelen sorulara veriliyor ve diğer sorular hiç değişmiyor.
-  - **Elle okuma:** q12 ve q36 gerçekten doğru. q31'de sayı bozuk ("55g", doğrusu %56,5); hakem eşikte (0,5) saydı. q11 ikinci denemede cevap verdi ama yanlış (şekildeki "No Retrieval" örneğinin tersini söylüyor; hakem de 0,25). Temkinli sayım: **+2 kesin, +1 sınırda.**
-  - "Dokümanda yok" sorularının 8'i de ikinci denemeye girdi ve 10 chunk'la da reddedildi: ek bağlam uydurmaya yol açmadı.
-  - İkinci denemede de reddedilen cevaplanabilir sorular: q08, q09, q13, q15 (kanıt ilk 10'da yok) ve q25, q32, q45 (kanıt bağlamda, 4B'nin sınırı, D53).
-- **Bedel:** İkinci deneme, ret gelen sorularda bir LLM çağrısı daha (ortanca ~14 sn). Gecikme karşılaştırması farklı günlerin koşuları arasında; aynı ilk denemeyi alan 30 soruda bile ortancalar farklı (9,8 vs 12,9 sn), yani makine durumu da oynuyor. Ret başına ek maliyet kesin, toplam ortancadaki fark yaklaşık.
-- **Karar:** Graf ölçülmüş bir kazanç getiriyor (+3, kayıp yok, doğru ret ve uydurma etiket değişmedi). Eval'de `--graph` ile kullanılabilir, CLI: `uv run python -m app.graph`. API ve arayüzün varsayılanı olup olmayacağı ayrı karar.
-- **Sınırlar:** Tek koşu, tek hakem; q31 eşikte. Ek bağlam sabit 10; başka değer denenmedi.
-- **Varsayılan yapıldı (aynı gün):** `ANSWER_FLOW` ayarı (`graph` | `chain`, varsayılan `graph`). CLI (`app.ask`), API ve cevap eval'i aynı ayarı izler (`app.graph.build_answerer`). Eval'deki `--graph` bayrağı kaldırıldı: hızlı eval'in `RETRIEVER`'ı ölçmesi gibi, cevap eval'i de sistemin kullandığı akışı ölçer. Eski (zincir) sonuçlarla karşılaştırma ve `--oracle` için `ANSWER_FLOW=chain`.
-  - API cevabına `attempts` alanı eklendi (2: ikinci denemeden gelen cevap); arayüz bunu bir notla gösteriyor. API'de elle deneme (q36): `attempts: 2`, 10 kaynak, doğru cevap, 25 sn.
-  - Gerekçe: ölçülmüş kazanç (+3, kayıp yok), doğru ret ve uydurma etiket değişmedi; bedel yalnızca ret gelen sorularda ek bir LLM çağrısı.
+  - **Gained:** q12 (0 → 0.75), q36 (0 → 0.5), q31 (0 → 0.5). **Lost: none.** The kind of answer for the 30 questions answered on the first try is 30/30 the same as the baseline.
+  - The difference from the 8-chunk try in D52: there it was +3 / −2 with 2 invented labels; here extra context goes only to questions that got a refusal, and the other questions do not change at all.
+  - **Read by hand:** q12 and q36 are really correct. In q31 a number is garbled ("55g", should be 56.5%); the judge counted it at the threshold (0.5). q11 answered on the second try but wrongly (it says the opposite of the figure's "No Retrieval" example; the judge also gave 0.25). Conservative count: **+2 certain, +1 borderline.**
+  - All 8 "not in the document" questions went to the second try and were refused with 10 chunks too: the extra context did not lead to inventions.
+  - Answerable questions refused on the second try too: q08, q09, q13, q15 (evidence not in the top 10) and q25, q32, q45 (evidence in the context, the 4B's limit, D53).
+- **Cost:** The second try is one more LLM call on questions that got a refusal (median ~14 s). The latency comparison is between runs on different days; even among the 30 questions with the same first try the medians differ (9.8 vs 12.9 s), so the machine's state also plays a role. The extra cost per refusal is certain; the difference in the overall median is approximate.
+- **Decision:** The graph brings a measured gain (+3, no losses, correct refusals and invented labels unchanged). It can be used in the eval with `--graph`; CLI: `uv run python -m app.graph`. Whether it becomes the default for the API and the UI is a separate decision.
+- **Limits:** Single run, single judge; q31 is at the threshold. The extra context is a fixed 10; no other value was tried.
+- **Made the default (same day):** `ANSWER_FLOW` setting (`graph` | `chain`, default `graph`). The CLI (`app.ask`), the API and the answer eval follow the same setting (`app.graph.build_answerer`). The `--graph` flag in the eval was removed: just as the fast eval measures `RETRIEVER`, the answer eval measures the flow the system uses. For comparisons with old (chain) results and for `--oracle`, `ANSWER_FLOW=chain`.
+  - An `attempts` field was added to the API response (2: an answer from the second try); the UI shows it with a note. Tried by hand in the API (q36): `attempts: 2`, 10 sources, a correct answer, 25 s.
+  - Rationale: a measured gain (+3, no losses), correct refusals and invented labels unchanged; the cost is only one extra LLM call on questions that got a refusal.
 
-### D57. Bölünen tablolar: parçalarda yalnızca altyazı başlığı, dolgu sıkıştırıldı
-- **Bağlam:** q08 ve q09'un kanıtı hiçbir arama kolunda üst sıralarda değildi (q08: 14.–32. sıra). Self-RAG Tablo 2 **22 parçaya** bölünmüştü ve her parçada **tek satır** vardı.
-  - e5 tokenizer'ıyla ölçüm (`self_rag-0042`): altyazı 145, başlık satırı 155, ayraç 56, veri satırı 50 token. Parçanın ~%90'ı tekrarlanan metin; 22 embedding neredeyse aynı.
-  - Tire ve boşluk dolgusu tahmin ettiğim kadar büyük değil: e5'in tokenizer'ı tire dizilerini birleştiriyor, sıkıştırma tablo token'larını yalnızca %6 azaltıyor. Asıl maliyet her parçada tekrarlanan tam altyazı.
-  - Önceki kural altyazıyı yalnızca bütçenin yarısını (200 token) aşarsa kısaltıyordu (D24, ARES Tablo 1); 145 token'lık altyazı tam tekrarlanıyordu.
-- **Değişiklik (`ingest/chunk.py`):**
-  - Bölünen her tabloda parçalar altyazının yalnızca başlığını tekrarlar ("Table 2: Overall experiment results on six tasks."); tam altyazı bir kez, ayrı bir chunk olarak indekslenir. `short_caption` artık ilk cümleyi de tanıyor.
-  - Tablo satırlarındaki dolgu sıkıştırılır (`compact_table`: `|------|` → `|---|`, çoklu boşluk → tek). Altyazı satırlarına dokunulmaz. Kanıt alıntıları boşluk normalize edilerek eşleştiği için eval seti etkilenmedi (`check_evidence`: 49/49, bölünmüş alıntı 0).
-- **Sonuç (chunk'lar):** 1.734 → 1.676 chunk, tablo chunk'ı 412 → 354; Self-RAG Tablo 2: 22 → 8 parça.
-  - Yan kazanç: 400 token'ı aşan chunk 36 → 4. Önceden 4 ARES tablo parçası `passage:` ön ekiyle 512'yi aşıyor ve embedding modelinde **sessizce kesiliyordu** (545 token'a kadar); artık en büyüğü 485, kesilen yok.
-- **Ölçüm 1 — arama** (hızlı eval, 41 soru, kayıtlı çeviriler, depth 20, multilingual-e5-small, M4):
+### D57. Split tables: pieces repeat only the caption's title, padding collapsed
+- **Context:** The evidence of q08 and q09 was not near the top in any search branch (q08: ranks 14–32). Self-RAG's Table 2 had been split into **22 pieces**, each with **one row**.
+  - Measured with the e5 tokenizer (`self_rag-0042`): caption 145, header row 155, separator 56, data row 50 tokens. ~90% of the piece is repeated text; the 22 embeddings are nearly identical.
+  - The hyphen and space padding is smaller than I guessed: e5's tokenizer merges runs of hyphens, and collapsing reduces table tokens by only 6%. The real cost is the full caption repeated in every piece.
+  - The previous rule shortened the caption only if it exceeded half the budget (200 tokens) (D24, ARES Table 1); the 145-token caption was repeated in full.
+- **Change (`ingest/chunk.py`):**
+  - In every split table, the pieces repeat only the caption's title ("Table 2: Overall experiment results on six tasks."); the full caption is indexed once, as a separate chunk. `short_caption` now also recognizes the first sentence.
+  - The padding of table rows is collapsed (`compact_table`: `|------|` → `|---|`, multiple spaces → one). Caption lines are not touched. Since the evidence quotes are matched with normalized whitespace, the eval set was not affected (`check_evidence`: 49/49, split quotes 0).
+- **Result (chunks):** 1,734 → 1,676 chunks, table chunks 412 → 354; Self-RAG Table 2: 22 → 8 pieces.
+  - Side gain: chunks over 400 tokens 36 → 4. Before, 4 ARES table pieces exceeded 512 with the `passage:` prefix and were **silently truncated** by the embedding model (up to 545 tokens); now the largest is 485 and none is truncated.
+- **Measurement 1 — search** (fast eval, 41 questions, stored translations, depth 20, multilingual-e5-small, M4):
 
-| hybrid_en | Önce (1.734 chunk) | Sonra (1.676 chunk) |
+| hybrid_en | Before (1,734 chunks) | After (1,676 chunks) |
 |---|---|---|
-| Evidence recall@5 | 0,593 | **0,642** |
-| Evidence recall@10 | 0,715 | 0,740 |
-| Sayfa Recall@5 / MRR | 0,780 / 0,539 | 0,829 / 0,543 |
-| Tablo / şekil (ev@5) | 0,65 / 0,38 | 0,75 / 0,50 |
+| Evidence recall@5 | 0.593 | **0.642** |
+| Evidence recall@10 | 0.715 | 0.740 |
+| Page Recall@5 / MRR | 0.780 / 0.539 | 0.829 / 0.543 |
+| Table / figure (ev@5) | 0.65 / 0.38 | 0.75 / 0.50 |
 
-  - Kazanılan: q08 (0/2 → 1/2), q31, q36. Kaybedilen: q25 (1/2 → 0/2).
-  - Diğer retriever'lar da yeniden ölçüldü (README tablosu); sıralama değişmedi, varsayılan en iyi.
-- **Ölçüm 2 — cevaplar** (graf, qwen3:4b-instruct; hakem gemma3:12b):
-  - Hakem: 32/41 → 33/41; doğru ret 8/8, uydurma etiket 0, kayıp yok. İkinci denemeye giren 19 → 16.
-  - **Elle okuma: kazanç yok.** Tek değişen q08: Ret-ChatGPT değeri doğru (50,8), Self-RAG 13B için 55,8 yerine 70,1 yazıyor. Hakem 0,5 verdi; sayılarda cömert (D53'teki q32 gibi). Kanıt artık bağlama giriyor, ama tabloyu doğru satır/sütundan okumak 4B'nin sınırı (D48, D53).
-- **Karar:** Değişiklik kalıyor: arama açıkça iyileşti, hiçbir cevap kaybedilmedi, sessiz kesme ortadan kalktı. CI eşikleri yeni ölçüme göre yükseltildi: `--min-recall5 0.80`, `--min-evidence5 0.61` (yaklaşık bir soru aşağısı). CI chunk dosyası yeniden üretildi (`eval/ci_data.json`, tag `ci-data-29be0afff4c2`).
-- **Not (dosya adları):** Yeni chunk'larla alınan sonuçların adı eskilerden yalnızca `_2` ekiyle ayrılıyor (aynı gün, aynı seçenekler); chunk sayısı dosyanın `corpus` alanında (1.676). Chunk sürümü dosya adına girmiyor; bu bir eksik.
-- **Sınırlar:** Tek koşu. q09 hâlâ çözülmedi: Tablo 13'ün (Recall@20) parçaları Tablo 2'nin (Recall@100) önünde; bu ayrım altyazıda, başlıkta değil.
+  - Gained: q08 (0/2 → 1/2), q31, q36. Lost: q25 (1/2 → 0/2).
+  - The other retrievers were measured again too (README table); the ranking did not change, the default is the best.
+- **Measurement 2 — answers** (graph, qwen3:4b-instruct; judge gemma3:12b):
+  - Judge: 32/41 → 33/41; correct refusals 8/8, invented labels 0, no losses. Questions that got a second try 19 → 16.
+  - **Read by hand: no gain.** The only change is q08: the Ret-ChatGPT value is right (50.8), but for Self-RAG 13B it writes 70.1 instead of 55.8. The judge gave 0.5; it is generous with numbers (like q32 in D53). The evidence now enters the context, but reading the table from the right row/column is the 4B's limit (D48, D53).
+- **Decision:** The change stays: search clearly improved, no answer was lost, and the silent truncation is gone. The CI thresholds were raised to the new measurement: `--min-recall5 0.80`, `--min-evidence5 0.61` (about one question below). The CI chunk file was regenerated (`eval/ci_data.json`, tag `ci-data-29be0afff4c2`).
+- **Note (file names):** The names of results taken with the new chunks differ from the old ones only by a `_2` suffix (same day, same options); the chunk count is in the file's `corpus` field (1,676). The chunk version does not go into the file name; this is a gap.
+- **Limits:** Single run. q09 is still not solved: the pieces of Table 13 (Recall@20) are ahead of Table 2 (Recall@100); this distinction is in the caption, not the header.
