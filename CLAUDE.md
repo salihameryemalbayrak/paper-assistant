@@ -133,6 +133,7 @@ Kodun tamamını sen yazarsın. Ben kodu okuyup anlayacağım, sorular soracağ�
 - **Dil kuralı:**
   - İngilizce: README, kod, kod yorumları, commit mesajları.
   - Türkçe: `docs/DECISIONS.md` ve `PLAN.md`.
+  - `README.tr.md`: `README.md`'nin Türkçe karşılığı. README değişince aynı commit'te o da güncellenir; yeni iddia eklenmez, yalnızca çeviri.
 
 ## Repo yapısı (öneri)
 ```

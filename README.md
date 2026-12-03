@@ -1,5 +1,7 @@
 # Paper Assistant: Turkish Q&A over AI papers with cited sources
 
+**English** · [Türkçe](README.tr.md)
+
 A retrieval-augmented generation (RAG) assistant that answers **Turkish** questions about 18
 open-access AI papers (in English). The model is instructed to cite the **paper, page and
 section** after every claim, and every cited label is checked against the chunks that were
