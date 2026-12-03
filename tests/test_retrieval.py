@@ -89,3 +89,18 @@ def test_translated_variant_without_english_fails_loudly():
 def test_single_branch_is_cut_to_k_even_when_the_engine_returns_more():
     many = {"dense": RunnableLambda(lambda text: [doc(f"d{i}") for i in range(20)])}
     assert len(compose("dense", many, 5).invoke(QUERY)) == 5
+
+
+def test_bm25_weight_lets_a_bm25_only_hit_beat_a_double_dense_hit():
+    # x: rank 1 in both dense lists, 2/61; b: rank 1 in BM25 only, w/61.
+    engines = {
+        "dense": RunnableLambda(lambda text: [doc("x"), doc("d")]),
+        "bm25": RunnableLambda(lambda text: [doc("b")]),
+    }
+
+    def top(weight: float) -> list[str]:
+        docs = compose("hybrid_en", engines, 3, bm25_weight=weight).invoke(QUERY)
+        return [d.metadata["chunk_id"] for d in docs]
+
+    assert top(1.0) == ["x", "d", "b"]  # equal weights: dense has 2 of 3 votes
+    assert top(3.0) == ["b", "x", "d"]  # 3/61 > 2/61

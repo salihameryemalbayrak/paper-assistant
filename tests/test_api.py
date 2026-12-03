@@ -89,3 +89,26 @@ def test_health_reports_index_and_fails_with_503_when_unreachable():
 
     with client(health=broken) as c:
         assert c.get("/health").status_code == 503
+
+
+def test_graph_engine_reports_the_second_try():
+    from app.graph import build_graph
+
+    docs = [
+        Document(page_content=f"c{i}", metadata={**DOC.metadata, "chunk_id": f"ragas-{i:04d}"})
+        for i in range(10)
+    ]
+    graph = build_graph(
+        RunnableLambda(lambda query: docs),
+        FakeListChatModel(responses=["Dokümanda bulamadım.", "Cevap [ragas, s.3, §3]."]),
+    )
+    with client(chain=graph) as c:
+        body = c.post("/ask", json={"question": "Ragas neyi ölçer?"}).json()
+    assert body["attempts"] == 2
+    assert body["kind"] == "answer"
+    assert len(body["sources"]) == 10  # the context of the answer that was kept
+
+
+def test_chain_engine_reports_one_try():
+    with client() as c:
+        assert c.post("/ask", json={"question": "?"}).json()["attempts"] == 1

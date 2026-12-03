@@ -31,6 +31,7 @@ from langchain_core.runnables import RunnableLambda
 
 from app.ask import answer_kind, build_chain, check_citations, extract_citations
 from app.config import get_settings
+from app.graph import EXPAND_K, build_graph
 from app.llm import get_chat_model
 from app.rerank import RERANKERS
 from app.retrieval import (
@@ -105,11 +106,17 @@ def run_fast(
     reranker: str = "",
     candidates: int = 20,
     depth: int = 20,
+    bm25_weight: float = 1.0,
 ) -> dict:
     items = load_dataset(DATASET)
     depth = max(depth, TOP_K)  # what build_retriever really uses; record that, not the request
-    retriever = build_retriever(retriever_name, TOP_K, model, reranker, candidates, depth)
+    retriever = build_retriever(
+        retriever_name, TOP_K, model, reranker, candidates, depth, bm25_weight
+    )
     multi = len(BRANCHES[retriever_name]) > 1  # depth only changes fused variants
+    # the weight only changes variants that fuse BM25 with dense
+    engines = {engine for _, engine in BRANCHES[retriever_name]}
+    weighted = engines == {"dense", "bm25"}
 
     # Translated variants read the reviewed, stored translations: no LLM call, so the
     # timings below exclude translation (measured separately by eval.translations).
@@ -167,9 +174,11 @@ def run_fast(
             else retriever_name
         )
         + (f"_depth{depth}" if multi else "")
+        + (f"_bm25w{bm25_weight:g}" if weighted and bm25_weight != 1 else "")
         + (f"_rerank_{reranker}" if reranker else ""),
         "retriever": retriever_name,
         "retrieval_depth": depth if multi else None,
+        "bm25_weight": bm25_weight if weighted else None,
         "reranker": RERANKERS[reranker][0] if reranker else None,
         "rerank_candidates": candidates if reranker else None,
         "reranker_counts": reranker_counts(reranker),  # incl. the warm-up query
@@ -261,12 +270,16 @@ def summarize_answers(rows: list[dict]) -> dict:
             r["id"] for r in rows if r["kind"] != "refusal" and not r["citations"]
         ],
         "answers_with_invented_citation": [r["id"] for r in rows if r["invented_citations"]],
+        # graph only (D56): questions that got a second try, and what that try gave
+        "second_try": {r["id"]: r["kind"] for r in rows if r.get("attempts", 1) > 1},
         "seconds_median": round(median(r["seconds"] for r in rows), 1),
         "seconds_p95": round(percentile([r["seconds"] for r in rows], 95), 1),
     }
 
 
-def run_answers(model: str, stored_translations: bool = False, oracle: bool = False) -> dict:
+def run_answers(
+    model: str, stored_translations: bool = False, oracle: bool = False, graph: bool = False
+) -> dict:
     """The full chain on every question.
 
     stored_translations: use eval/translations.jsonl instead of translating live. Same
@@ -277,6 +290,10 @@ def run_answers(model: str, stored_translations: bool = False, oracle: bool = Fa
     oracle: the chunks holding each question's evidence quotes are put first in the
     context (with_oracle). Separates "retrieval missed the evidence" from "the model
     misread it" (D51).
+
+    graph: answer with app.graph instead of the chain (ANSWER_FLOW): a refusal gets one
+    more try with EXPAND_K chunks (D56). The retriever then returns EXPAND_K chunks; the
+    first answer sees context_k of them.
     """
     settings = get_settings()
     items = load_dataset(DATASET)
@@ -284,7 +301,12 @@ def run_answers(model: str, stored_translations: bool = False, oracle: bool = Fa
     reranker, candidates = settings.reranker, settings.rerank_candidates
     depth = settings.retrieval_depth
     context_k = settings.context_k
-    retriever = build_retriever(settings.retriever, context_k, model, reranker, candidates, depth)
+    if graph and oracle:
+        raise ValueError("--oracle measures the chain: run it with ANSWER_FLOW=chain")
+    retrieve_k = EXPAND_K if graph else context_k
+    retriever = build_retriever(
+        settings.retriever, retrieve_k, model, reranker, candidates, depth, settings.bm25_weight
+    )
     multi = len(BRANCHES[settings.retriever]) > 1
     # Live translation here: the answer eval measures the whole system, translation included.
     translator = None
@@ -307,7 +329,10 @@ def run_answers(model: str, stored_translations: bool = False, oracle: bool = Fa
             if item.evidence
         }
         retriever = with_oracle(retriever, oracle_chunks, context_k)
-    chain = build_chain(retriever, llm, translator, vocab)
+    if graph:
+        chain = build_graph(retriever, llm, translator, vocab, settings.prompt_version, context_k)
+    else:
+        chain = build_chain(retriever, llm, translator, vocab, settings.prompt_version)
     chain.invoke("warm-up")  # loads the embedding model and the LLM (not traced)
 
     # One Langfuse trace per question, all in one session for this run (if keys are set).
@@ -337,8 +362,9 @@ def run_answers(model: str, stored_translations: bool = False, oracle: bool = Fa
                 "context_has_source": answerable and reciprocal_rank(hits, item.sources) > 0,
                 # chunk level: did the quotes the answer needs reach the LLM? (D36)
                 "evidence_in_context": _found(
-                    item, [d.metadata["text"] for d in out["docs"]], context_k
+                    item, [d.metadata["text"] for d in out["docs"]], len(out["docs"])
                 ),
+                "attempts": out.get("attempts", 1),  # 2: the graph tried again (D56)
                 "citations": extract_citations(answer),
                 "invented_citations": check_citations(answer, out["docs"]),
                 "context": [d.metadata["chunk_id"] for d in out["docs"]],
@@ -371,6 +397,9 @@ def run_answers(model: str, stored_translations: bool = False, oracle: bool = Fa
         f"{describe_query(settings.retriever, 'live, same LLM', reranker)}"
         f"{describe_reranker(reranker, candidates)}, context_k={context_k}",
         "context_k": context_k,
+        "graph": f"app.graph, one more try on refusal with {EXPAND_K} chunks" if graph else None,
+        "bm25_weight": settings.bm25_weight,
+        "prompt_version": settings.prompt_version,
         "oracle": (
             "evidence chunks first, then the retrieved ones up to context_k "
             f"({sum(map(len, oracle_chunks.values()))} oracle chunks, "
@@ -451,6 +480,10 @@ def main() -> None:
     parser.add_argument(
         "--depth", type=int, default=None, help="results per branch before fusion (RETRIEVAL_DEPTH)"
     )
+    parser.add_argument(
+        "--bm25-weight", type=float, default=None,
+        help="--fast: RRF weight of the BM25 branch, dense = 1 (default: BM25_WEIGHT)",
+    )  # fmt: skip
     # Quality gate for CI (--fast): exit with an error if the run falls below these.
     parser.add_argument(
         "--stored-translations", action="store_true",
@@ -466,7 +499,9 @@ def main() -> None:
 
     model = args.model or get_settings().embedding_model
     if args.answers:
-        result = run_answers(model, args.stored_translations, args.oracle)
+        # the answer flow the system uses (ANSWER_FLOW), like --fast measures RETRIEVER
+        graph = get_settings().answer_flow == "graph"
+        result = run_answers(model, args.stored_translations, args.oracle, graph)
         for row in result["per_question"]:
             flags = f" {row['kind'].upper()}" + " INVENTED" * bool(row["invented_citations"])
             print(f"\n{row['id']} ({row['type']}, {row['seconds']}s){flags}\n{row['answer']}")
@@ -476,10 +511,13 @@ def main() -> None:
         rerank = f"_rerank_{get_settings().reranker}" if get_settings().reranker else ""
         depth = f"_depth{result['retrieval_depth']}" if result["retrieval_depth"] else ""
         docs = f"{result['corpus']['docs']}docs"
-        # options that change the result; the defaults (5 chunks, no oracle) add nothing,
-        # so older file names stay comparable
+        # options that change the result; the defaults (5 chunks, no oracle, prompt v1)
+        # add nothing, so older file names stay comparable
         extra = f"_ctx{result['context_k']}" if result["context_k"] != 5 else ""
         extra += "_oracle" if result["oracle"] else ""
+        extra += f"_prompt{result['prompt_version']}" if result["prompt_version"] != "v1" else ""
+        extra += f"_bm25w{result['bm25_weight']:g}" if result["bm25_weight"] != 1 else ""
+        extra += "_graph" if result["graph"] else ""
         name = (
             f"{result['date'][:10]}_{docs}_{result['retriever']}{depth}{rerank}{extra}_{slug}.json"
         )
@@ -491,7 +529,8 @@ def main() -> None:
     depth = args.depth or get_settings().retrieval_depth
     # default: the retriever the system uses, so `--fast` measures what the answers get
     retriever = args.retriever or get_settings().retriever
-    result = run_fast(model, retriever, args.reranker, args.candidates, depth)
+    bm25_weight = args.bm25_weight or get_settings().bm25_weight
+    result = run_fast(model, retriever, args.reranker, args.candidates, depth, bm25_weight)
     print_summary(result)
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)

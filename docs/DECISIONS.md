@@ -1217,3 +1217,47 @@ Her karar için:
 - **Karar:** G1'deki `route` + makale başına arama yapılmıyor. Router'ın kendisi ölçülmeden, üst sınırı baseline'ın altında kaldığı için elendi.
 - **Ders:** Pahalı bir bileşen (LLM router, graf) kurmadan önce onun mükemmel çalıştığı durumu (oracle) ölçmek, kazanç olup olmadığını ucuza gösteriyor. D51'deki oracle bağlam deneyiyle aynı yöntem.
 - **Sınırlar:** 8 soru, tek koşu, tek bir alt sorgu prompt'u. Daha güçlü bir modelin yazacağı alt sorgular denenmedi.
+
+### D56. LangGraph: ret gelince ek bağlamla bir kez daha dene (G1)
+- **Bağlam:** D55 makale başına aramayı eledi. Ölçümlerden kalan, hedeflenebilir zayıflık: q12, q31, q36'nın kanıtı birleşik listede 6.–10. sırada (D52). Bağlamı herkese 8 yapmak bunları kazandırdı, ama bütün sorularda gecikme ve 2 uydurma etiket getirdi. Fikir: ek bağlamı yalnızca model reddettiğinde vermek.
+- **LangGraph nedir:** Akışı bir graf olarak tanımlar.
+  - **State:** Düğümlerin okuduğu ortak sözlük (`TypedDict`). Her düğüm yalnızca değiştirdiği anahtarları döndürür, LangGraph bunları state'e birleştirir.
+  - **Node:** Sıradan bir fonksiyon.
+  - **Edge:** Sırayı sabitler. **Koşullu edge:** state'e bakan bir fonksiyon sonraki düğümü seçer; döngüler bununla kurulur.
+  - `compile()` grafı bir LangChain Runnable'a çevirir (`invoke`, Langfuse callback'leri aynen çalışır).
+- **Graf (`app/graph.py`):**
+
+```
+START → retrieve (ilk 10 chunk) → answer (ilk 5 ile) → tam ret ve 1. deneme? ─ hayır → END
+                                      ▲                         │ evet
+                                      └── expand (10 chunk) ◄───┘
+```
+
+  - Arama ve cevap üretimi `app/ask.py`'deki kodun aynısı (`build_search_chain`, `build_generate`); baseline'dan tek fark akış.
+  - İlk denemenin bağlamı baseline'la birebir aynı: k=10 listesinin ilk 5'i, k=5 listesiyle aynı (aynı derinlikte birleşik sıralama).
+  - **Karar deterministik** (`answer_kind`), LLM'e bırakılmadı. Yeni sorgu yazılmıyor: 4B'nin yazdığı sorgular aramayı kötüleştirdi (D55).
+  - En fazla bir ek deneme (`attempts == 1` şartı, testli). Kısmi cevaplar tekrar denenmez.
+- **Neden serbest ajan değil:** 4B'nin araç çağırma güvenilirliği ölçülmedi; deterministik dallanma test edilebilir ve eval'de tekrarlanabilir. Graf, "ne zaman daha fazla bağlam" kararını ucuz bir kuralla veriyor.
+- **Ölçüm** (49 soru; qwen3:4b-instruct, hybrid_en, 5 → 10 chunk, prompt v1; hakem gemma3:12b, answer accuracy ≥ 0,5; M4 MacBook Air, Ollama):
+
+| | Baseline (zincir) | Graf |
+|---|---|---|
+| **Doğru** | 29/41 | **32/41** |
+| Ortalama answer accuracy | 0,470 | 0,518 |
+| Tablo / şekil / karşılaştırma / tek sayfa | 3/10 · 4/8 · 7/8 · 15/15 | 4/10 · 6/8 · 7/8 · 15/15 |
+| Doğru ret ("dokümanda yok") | 8/8 | 8/8 |
+| Uydurma kaynak etiketi | 0 | 0 |
+| İkinci denemeye giren | – | 19/49 (11 cevaplanabilir + 8 "dokümanda yok") |
+| Gecikme ortanca / p95 | 9,9 / 22,4 sn | 12,0 / 29,8 sn |
+
+  - **Kazanılan:** q12 (0 → 0,75), q36 (0 → 0,5), q31 (0 → 0,5). **Kaybedilen: yok.** İlk denemede cevaplanan 30 sorunun türü 30/30 baseline'la aynı.
+  - D52'deki 8 chunk denemesinden farkı: orada +3 / −2 ve 2 uydurma etiket vardı; burada ek bağlam yalnızca ret gelen sorulara veriliyor ve diğer sorular hiç değişmiyor.
+  - **Elle okuma:** q12 ve q36 gerçekten doğru. q31'de sayı bozuk ("55g", doğrusu %56,5); hakem eşikte (0,5) saydı. q11 ikinci denemede cevap verdi ama yanlış (şekildeki "No Retrieval" örneğinin tersini söylüyor; hakem de 0,25). Temkinli sayım: **+2 kesin, +1 sınırda.**
+  - "Dokümanda yok" sorularının 8'i de ikinci denemeye girdi ve 10 chunk'la da reddedildi: ek bağlam uydurmaya yol açmadı.
+  - İkinci denemede de reddedilen cevaplanabilir sorular: q08, q09, q13, q15 (kanıt ilk 10'da yok) ve q25, q32, q45 (kanıt bağlamda, 4B'nin sınırı, D53).
+- **Bedel:** İkinci deneme, ret gelen sorularda bir LLM çağrısı daha (ortanca ~14 sn). Gecikme karşılaştırması farklı günlerin koşuları arasında; aynı ilk denemeyi alan 30 soruda bile ortancalar farklı (9,8 vs 12,9 sn), yani makine durumu da oynuyor. Ret başına ek maliyet kesin, toplam ortancadaki fark yaklaşık.
+- **Karar:** Graf ölçülmüş bir kazanç getiriyor (+3, kayıp yok, doğru ret ve uydurma etiket değişmedi). Eval'de `--graph` ile kullanılabilir, CLI: `uv run python -m app.graph`. API ve arayüzün varsayılanı olup olmayacağı ayrı karar.
+- **Sınırlar:** Tek koşu, tek hakem; q31 eşikte. Ek bağlam sabit 10; başka değer denenmedi.
+- **Varsayılan yapıldı (aynı gün):** `ANSWER_FLOW` ayarı (`graph` | `chain`, varsayılan `graph`). CLI (`app.ask`), API ve cevap eval'i aynı ayarı izler (`app.graph.build_answerer`). Eval'deki `--graph` bayrağı kaldırıldı: hızlı eval'in `RETRIEVER`'ı ölçmesi gibi, cevap eval'i de sistemin kullandığı akışı ölçer. Eski (zincir) sonuçlarla karşılaştırma ve `--oracle` için `ANSWER_FLOW=chain`.
+  - API cevabına `attempts` alanı eklendi (2: ikinci denemeden gelen cevap); arayüz bunu bir notla gösteriyor. API'de elle deneme (q36): `attempts: 2`, 10 kaynak, doğru cevap, 25 sn.
+  - Gerekçe: ölçülmüş kazanç (+3, kayıp yok), doğru ret ve uydurma etiket değişmedi; bedel yalnızca ret gelen sorularda ek bir LLM çağrısı.

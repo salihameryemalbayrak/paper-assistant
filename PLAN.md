@@ -19,7 +19,7 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 - **Değerlendirilip çıkarılanlar:** büyük "araştırma ajanı" planı (dış makale arama/indirme, insan onayı, checkpointer, serbest tool calling ile çok araçlı ajan, tablo hesap aracı). Gerekçe: projeye göre fazla karmaşık; bir kısmı ölçülemiyor; 4B modelin araç çağırma güvenilirliği bilinmiyor.
 - **Sade plan:**
   1. [x] MCP sunucusu (G3, D50): `app/mcp_server.py`. `search` aracı ve `papers://list` kaynağı. Inspector CLI, testler ve Claude Desktop ile (elle) doğrulandı. Node.js kuruldu (Inspector için).
-  2. [ ] Küçük LangGraph akışı (G1): `route` (karşılaştırma mı, hangi makaleler) → tek arama ya da makale başına arama → cevap → deterministik kontrol → ret/kısmi ise sorguyu bir kez yeniden yazıp arama. Serbest tool calling yok. 49 soruda baseline'a karşı ölçülür; "agentic" ancak kazanç varsa CV'ye yazılır.
+  2. [x] Küçük LangGraph akışı (G1, D56): `app/graph.py`. Arama (ilk 10 chunk) → cevap (ilk 5 ile) → deterministik kontrol → tam ret ise 10 chunk'la bir kez daha cevap. Serbest tool calling yok. İlk tasarım (router + makale başına arama) ön ölçümde elendi (D55).
   3. [ ] İsteğe bağlı: tablo düzeltmesi, veri tarafında (altyazı tekrarı, satır satır metin; D36).
 - **İlk 20 soruya kanıt eklendi (D51):** Evidence recall artık 41 soru üzerinden. Varsayılan retriever 0,707 (25 soru) → 0,593 (41 soru). CI kapısı `--min-evidence5` 0,57.
 - **Oracle deneyi (D51):** Kanıt kesin olarak bağlamdayken 4B 29 → 35/41 (tablo 3 → 7/10, şekil 4 → 7/8). 12 yanlışın 7'si arama, 3'ü model, 2'si ikisi. Kalan model hatalarının 4/6'sı gereksiz ret.
@@ -29,7 +29,8 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 - **Prompt v2 denendi (D53):** Hesap/birleştirmeye izin veren, reti daraltan prompt: 29 → 29/41, doğru ret 8/8 korundu, 1 uydurma etiket. Hedeflenen retler (q25, q45) sürüyor; aynı prompt'la 14B bunları cevaplıyor, yani sınır 4B'nin kapasitesi. Varsayılan v1; `PROMPT_VERSION` ayarı eklendi.
   - Kalan hatalar: arama (q08, q09, q11, q13) ve 4B'nin ifade eşleştirme sınırı (inference soruları).
 - **RRF'de BM25 ağırlığı denendi (D54):** 1 → 1,5 / 2 / 3: evidence recall@5 0,593 → 0,520 / 0,520 / 0,480. Yalnızca BM25'in bulduğu kanıt, üç kolun ortak adayını yenemiyor. `BM25_WEIGHT` ayarı eklendi, varsayılan 1.
-- **G1 ön ölçümü (D55):** Oracle router ile bile makale başına arama karşılaştırmada kötüleştiriyor (evidence recall@5 0,417 → süzme 0,375, alt sorgu 0,292). `route` + makale başına arama yapılmıyor. **Sıradaki: G1'in yeni tasarımı, onay bekliyor** (ret gelince ek bağlam döngüsü).
+- **G1 ön ölçümü (D55):** Oracle router ile bile makale başına arama karşılaştırmada kötüleştiriyor (evidence recall@5 0,417 → süzme 0,375, alt sorgu 0,292). `route` + makale başına arama yapılmıyor.
+- **G1 yapıldı (D56):** `app/graph.py`, LangGraph: ret gelince 10 chunk'la bir kez daha dene (karar deterministik). 29 → 32/41, kayıp yok, doğru ret 8/8, uydurma etiket 0; ret gelen sorularda ~+6 sn. Graf varsayılan yapıldı (`ANSWER_FLOW=graph`; CLI, API, arayüz, eval), README'ye bölüm ve "ölçüp vazgeçtiklerimiz" tablosu eklendi.
 - **Disk:** Boş alan 8,5 GB'a düştü (11-28'de ~23 GB). Kaynağı araştırılmadı; yeni model indirmeden önce bakılmalı.
 
 ## Önceki oturum (2026-11-28)
@@ -44,7 +45,7 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 - **OCR kapsamdan çıkarıldı (D49).** Docling'in varsayılan ayarında OCR açık, ama hiç ölçülmedi; "taranmış belge destekleniyor" denmez.
 - **vLLM/Colab ertelendi**, notebook kaldırıldı. Kök neden aşağıda, Aşama 9 notunda.
 - **CV metni hazırlandı** (sohbette; İngilizce ve Türkçe). Kurallar:
-  - "Agentic" yazılmaz (G1 yapılmadı).
+  - "Agentic" yazılmaz (G1 bitmeden yazılmış bir not; G1 artık var, D56). Graf deterministik bir düzeltme döngüsü; CV'de "LangGraph ile ret gelince ek bağlamla yeniden deneyen akış, 29 → 32/41" gibi ölçülmüş haliyle yazılır, "otonom ajan" denmez.
   - vLLM ölçülmüş sonuç gibi yazılmaz.
   - Her sayı README tablosundan alınır.
 
@@ -457,7 +458,7 @@ Türkçe soru ──► TR→EN çeviri ──► BM25(EN) + Dense(TR, EN) ─�
 - [x] Aşama 7 — Tam eval + Langfuse (49 soru, RAGAS + yerel hakem, Langfuse self-host, CI'da hızlı eval)
 - [x] Aşama 8 — API + arayüz + Docker Compose (FastAPI, Streamlit, Docker; README Quickstart testi 2026-11-28: GitHub'dan temiz kopya, 11 adım çalıştı, `chunks.jsonl` byte byte aynı, hızlı eval aynı sayılar)
 - [ ] Aşama 9 — Model karşılaştırma matrisi (4B ↔ 14B tamam; vLLM/Colab ve ticari API yok, D48)
-- [ ] G1 — LangGraph agentic akış
+- [x] G1 — LangGraph akışı (D56; ret gelince ek bağlam, deterministik)
 - [ ] G2 — Guardrails
 - [x] G3 — MCP sunucusu (D50; arama aracı + makale listesi, stdio)
 - [ ] G4 — LoRA

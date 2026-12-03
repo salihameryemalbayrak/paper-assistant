@@ -1,0 +1,1173 @@
+{
+  "mode": "answers",
+  "langfuse_session": "eval-answers-2026-12-03T14:00",
+  "date": "2026-12-03T14:09:59",
+  "git_commit": "5792ee3-dirty",
+  "hardware": "Apple M4, macOS 26.6.2",
+  "llm": "qwen3:4b-instruct @ http://localhost:11434/v1",
+  "translation_llm": "qwen3:4b-instruct",
+  "translation": "live",
+  "llm_temperature": 0.0,
+  "corpus": {
+    "docs": 18,
+    "chunks": 1734
+  },
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "retriever": "hybrid_en",
+  "reranker": null,
+  "reranker_counts": null,
+  "retrieval_depth": 20,
+  "retrieval": "hybrid_en, Turkish + English query (live, same LLM), context_k=5",
+  "context_k": 5,
+  "prompt_version": "v2",
+  "oracle": null,
+  "summary": {
+    "correct_refusals": "8/8",
+    "answerable_answered": "29/41",
+    "answerable_partial": [
+      "q14",
+      "q46"
+    ],
+    "answerable_refused": [
+      "q08",
+      "q09",
+      "q12",
+      "q13",
+      "q15",
+      "q25",
+      "q31",
+      "q36",
+      "q39",
+      "q45"
+    ],
+    "refused_although_source_page_in_context": [
+      "q08",
+      "q09",
+      "q25",
+      "q39",
+      "q45"
+    ],
+    "answers_without_citation": [],
+    "answers_with_invented_citation": [
+      "q33"
+    ],
+    "seconds_median": 9.8,
+    "seconds_p95": 22.0
+  },
+  "per_question": [
+    {
+      "id": "q01",
+      "type": "single_page",
+      "question": "Ragas çerçevesi bir RAG sistemini hangi üç kalite boyutunda değerlendirir?",
+      "query_en": "What three quality dimensions does the Ragas framework evaluate for a RAG system?",
+      "expected": "Faithfulness (cevabın verilen bağlama dayanması), answer relevance (cevabın sorulan soruyu karşılaması) ve context relevance (getirilen bağlamın odaklı olması, gereksiz bilgi içermemesi).",
+      "answer": "Ragas çerçevesi bir RAG sistemini aşağıdaki üç kalite boyutunda değerlendirir:  \n- Güvenilirlik (faithfulness) (yani cevap, alındığı bağlam içeriğinde mi grounded)  \n- Cevap ilgili olma (answer relevance) (yani cevap soruyu mı adresliyor)  \n- Bağlam ilgili olma (context relevance) (yani alındığı bağlam yeterince odaklanmış mı) [ragas, s.5, §6]",
+      "kind": "answer",
+      "context_has_source": false,
+      "evidence_in_context": "0/3",
+      "citations": [
+        "[ragas, s.5, §6]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "ragas-0001",
+        "ragas-0005",
+        "ragas-0023",
+        "ragas-0020",
+        "ares-0003"
+      ],
+      "seconds": 8.1
+    },
+    {
+      "id": "q02",
+      "type": "single_page",
+      "question": "Self-RAG'de critic modelinin eğitim verisi nasıl toplandı?",
+      "query_en": "How was the critic model's training data collected in Self-RAG?",
+      "expected": "GPT-4'e her yansıma (reflection) token türü için ayrı bir talimat ve birkaç örnekle sorularak token tahminleri üretildi; tür başına 4k–20k örnek toplandı ve bu bilgi kurum içi critic modeline (C) damıtıldı. Elle kontrolde GPT-4 tahminlerinin insan değerlendirmesiyle yüksek uyum gösterdiği görüldü.",
+      "answer": "Self-RAG'de critic modelinin eğitim verisi, bir uygun LM (i.e., GPT-4; OpenAI 2023) ile prompting yaparak toplandı [self_rag, s.2, §1].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "0/2",
+      "citations": [
+        "[self_rag, s.2, §1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "self_rag-0020",
+        "self_rag-0025",
+        "self_rag-0019",
+        "self_rag-0009",
+        "self_rag-0022"
+      ],
+      "seconds": 5.0
+    },
+    {
+      "id": "q03",
+      "type": "single_page",
+      "question": "M3-Embedding'in sparse (seyrek) arama yöntemi diller arası (cross-lingual) aramada neden zayıf kalıyor?",
+      "query_en": "Why is the sparse search method of M3-Embedding weak in cross-lingual search?",
+      "expected": "Sorgu ve pasaj farklı dillerde olduğu için ortak geçen terim çok az. Sparse yöntem terim eşleşmesine dayandığından BM25'ten iyi olsa da diğer yöntemlerin gerisinde kalıyor.",
+      "answer": "M3-Embedding'in sparse arama yöntemi diller arası aramada zayıf kalmasının nedeni, sorgu ve metin farklı dillerde olduğunda çok sınırlı bir şekilde birlikte var olan terimlerin (co-existed terms) olmasıdır. Bu durum, farklı dillerdeki sorguların ve metinlerin arasında doğrudan karşılıklı terimlerin az olması nedeniyle ortaya çıkar ve bu da sparse arama yönteminin performansını düşürür [bge_m3, s.7, §4.2].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[bge_m3, s.7, §4.2]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "bge_m3-0053",
+        "bge_m3-0054",
+        "bge_m3-0041",
+        "bge_m3-0039",
+        "bge_m3-0069"
+      ],
+      "seconds": 10.1
+    },
+    {
+      "id": "q04",
+      "type": "single_page",
+      "question": "E5'i eğitmek için kullanılan CCPairs veri setinde filtrelemeden önce ve sonra kaç metin çifti var?",
+      "query_en": "How many text pairs are there in the CCPairs dataset before and after filtering for training E5?",
+      "expected": "İlk filtrelemeden sonra yaklaşık 1,3 milyar çift; tutarlılık tabanlı filtreden (consistency-based filter) sonra yaklaşık 270 milyon çift.",
+      "answer": "CCPairs veri setinde filtrelemeden önce yaklaşık 1.3 milyar metin çifti var ve filtrelemeden sonra bu sayı yaklaşık 270 milyon metin çiftine düşmektedir. [e5, s.3, §3]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "2/2",
+      "citations": [
+        "[e5, s.3, §3]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "e5-0001",
+        "e5-0004",
+        "e5-0013",
+        "e5-0040",
+        "e5-0011"
+      ],
+      "seconds": 7.4
+    },
+    {
+      "id": "q05",
+      "type": "single_page",
+      "question": "E5 modeli sorgu ile pasajı birbirinden ayırt etmek için girdilere hangi önekleri ekler?",
+      "query_en": "Which prefixes does the E5 model append to inputs to distinguish between queries and passages?",
+      "expected": "Sorgulara \"query:\", pasajlara \"passage:\" öneki eklenir. Tüm metinler için aynı kodlayıcı (encoder) kullanıldığından bu asimetrik tasarım önemlidir.",
+      "answer": "E5 modeli, sorgu ile pasajı birbirinden ayırt etmek için girdilere \"query:\" ve \"passage:\" öneklerini ekler. [e5, s.4, §4.1]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[e5, s.4, §4.1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "me5-0001",
+        "e5-0001",
+        "me5-0019",
+        "e5-0016",
+        "ares-0022"
+      ],
+      "seconds": 7.4
+    },
+    {
+      "id": "q06",
+      "type": "single_page",
+      "question": "QLoRA'nın performanstan ödün vermeden bellek tasarrufu sağlayan üç yeniliği nedir?",
+      "query_en": "What are the three innovations of QLoRA that enable memory efficiency without compromising performance?",
+      "expected": "4-bit NormalFloat (NF4) veri tipi, Double Quantization (niceleme sabitlerinin de nicelenmesi) ve bellek sıçramalarını yöneten Paged Optimizers.",
+      "answer": "QLoRA'nın performanstan ödün vermeden bellek tasarrufu sağlayan üç yeniliği şunlardır:  \n(1) 4-bit NormalFloat (NF4), normally distributed veriler için bilimsel olarak en iyi quantization veri tipi ve 4-bit integer ve 4-bit float'tan daha iyi empirik sonuçlar verir [qlora, s.2, §1].  \n(2) Double Quantization, quantization sabitlerini quantize ederek ortalama 0.37 bit/parametre tasarrufu sağlar (65B model için yaklaşık 3 GB) [qlora, s.2, §1].  \n(3) Paged Optimizers, NVIDIA unified memory kullanarak uzun dizilerle mini-batch işleme sırasında oluşan gradient checkpointing bellek çarpmasını önler [qlora, s.2, §1].  \n\nBu üç yenilik, bir 65B parametreli modeli tek bir 48GB GPU üzerinde finetuning yapmak için yeterli bellek kullanımı sağlar ve 16-bit finetuning performansını korur [qlora, s.1, §Abstract].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "2/2",
+      "citations": [
+        "[qlora, s.2, §1]",
+        "[qlora, s.2, §1]",
+        "[qlora, s.2, §1]",
+        "[qlora, s.1, §Abstract]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "qlora-0006",
+        "qlora-0001",
+        "qlora-0035",
+        "qlora-0021",
+        "qlora-0032"
+      ],
+      "seconds": 13.6
+    },
+    {
+      "id": "q07",
+      "type": "table",
+      "question": "Ragas makalesindeki Tablo 1'e göre faithfulness boyutunda Ragas, GPT Score ve GPT Ranking'in insan değerlendirmesiyle uyumu (accuracy) nedir?",
+      "query_en": "According to Table 1 in the Ragas paper, what is the alignment (accuracy) of Ragas, GPT Score, and GPT Ranking with human evaluation on the faithfulness dimension?",
+      "expected": "Ragas 0,95; GPT Score 0,72; GPT Ranking 0,54.",
+      "answer": "Ragas makalesindeki Tablo 1'e göre faithfulness boyutunda Ragas, GPT Score ve GPT Ranking'in insan değerlendirmesiyle uyumu (accuracy) şu şekildedır:\n\n- Ragas: 0.95  \n- GPT Score: 0.72  \n- GPT Ranking: 0.54  \n\nBu değerler Table 1'de \"Faith.\" sütununda verilmiştir [ragas, s.5, §4].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "3/3",
+      "citations": [
+        "[ragas, s.5, §4]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "ragas-0019",
+        "ragas-0020",
+        "ragas-0022",
+        "ragas-0021",
+        "ragas-0023"
+      ],
+      "seconds": 8.8
+    },
+    {
+      "id": "q08",
+      "type": "table",
+      "question": "Self-RAG 13B PopQA'da ne kadar doğruluk elde ediyor ve bu, retrieval kullanan ChatGPT (Ret-ChatGPT) ile nasıl karşılaştırılıyor?",
+      "query_en": "What accuracy does Self-RAG 13B achieve on PopQA and how does it compare to retrieval-based ChatGPT (Ret-ChatGPT)?",
+      "expected": "Self-RAG 13B: 55,8; Ret-ChatGPT: 50,8 (retrieval kullanmayan ChatGPT: 29,3).",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": true,
+      "evidence_in_context": "0/2",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "self_rag-0061",
+        "self_rag-0060",
+        "self_rag-0070",
+        "self_rag-0095",
+        "self_rag-0064"
+      ],
+      "seconds": 7.2
+    },
+    {
+      "id": "q09",
+      "type": "table",
+      "question": "MKQA diller arası arama deneyinde Türkçe sorgular için BM25 ve M3-Embedding (Dense) Recall@100 değerleri nedir?",
+      "query_en": "What are the BM25 and M3-Embedding (Dense) Recall@100 values for Turkish queries in the MKQA cross-lingual search experiment?",
+      "expected": "BM25: 45,8; M3 Dense: 75,6. Üç yöntemin birleşimi (All) 76,0.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": true,
+      "evidence_in_context": "0/1",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "bge_m3-0053",
+        "bge_m3-0106",
+        "bge_m3-0107",
+        "bge_m3-0100",
+        "bge_m3-0102"
+      ],
+      "seconds": 8.7
+    },
+    {
+      "id": "q10",
+      "type": "table",
+      "question": "QLoRA makalesindeki Tablo 6'ya göre Guanaco 7B ne kadar bellek gerektiriyor ve Vicuna benchmark'ında ChatGPT'ye göre ortalama skoru nedir?",
+      "query_en": "According to Table 6 in the QLoRA paper, how much memory does Guanaco 7B require, and what is its average score compared to ChatGPT on the Vicuna benchmark?",
+      "expected": "4-bit modelde 5 GB bellek; ChatGPT skorunun ortalama %87,0'ı.",
+      "answer": "Guanaco 7B, 5 GB bellek gerektirir ve Vicuna benchmark'ında ChatGPT'ye göre 87.0% ortalama skorunu elde eder. [qlora, s.10, §5.3]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[qlora, s.10, §5.3]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "qlora-0054",
+        "qlora-0049",
+        "qlora-0055",
+        "qlora-0053",
+        "qlora-0052"
+      ],
+      "seconds": 9.9
+    },
+    {
+      "id": "q11",
+      "type": "figure",
+      "question": "Self-RAG genel bakış şeklinde (Şekil 1), 'en iyi yaz tatilin hakkında bir deneme yaz' istemi için model nasıl davranıyor?",
+      "query_en": "How does the model behave when given the prompt \"write a trial about the best vacation\" in the self-RAG general overview style (Figure 1)?",
+      "expected": "Retrieval yapmıyor (No Retrieval): görev olgusal bilgi gerektirmediği için doğrudan metin üretiyor. Klasik RAG ise gerekip gerekmediğine bakmadan her zaman sabit sayıda doküman getirir.",
+      "answer": "Şekil 1 ve Algoritma 1, SELF-RAG'in çıkarım aşamasında genel bir bakışı gösterir. Giriş promptu ve önceki üretimi verildiğinde, SELF-RAG ilk olarak, altyapıya eklenmesi gerekiyor mu diye değerlendirir. Eğer gerekiyorsa, bir arama token'ı üreterek bir arama modeline çağrı yapar (Adım 1). Sonra, birden fazla arama sonucunu paralel olarak işler, bu geçişlerin ilgili olup olmadığını değerlendirir ve bu geçişlere karşılık gelen görev çıktılarını üretir (Adım 2). Son olarak, kendi çıktısını eleştirme token'ları ile ele alır, özellikle doğruluk ve genel kalite açısından en iyi çıktıyı seçer (Adım 3). Bu süreç, konvansiyonel RAG (Şekil 1 sol tarafı) ile farklıdır, çünkü SELF-RAG, yalnızca ilgili olmayan geçişleri (ISREL = Irrelevant) atar ve tam olarak desteklenen geçişleri (ISREL = Relevant) seçer. Örneğin, Şekil 1 (sağ), d1 geçişinin ilk adım için seçildiğini gösterir çünkü d2 doğruluk sağlıyor ve d3 kısmen destekliyken d1 tam olarak destekliyor [self_rag, s.4, §Algorithm 1 SELF-RAG Inference]. Bu şekilde, \"en iyi yaz tatilin hakkında bir deneme yaz\" istemi için model, arama sonucunu değerlendirip, sadece ilgili ve tam destekleyen geçişleri kullanarak, doğruluk ve kalite açısından en iyi çıktıyı üretir [self_rag, s.1–2, §1].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "0/1",
+      "citations": [
+        "[self_rag, s.4, §Algorithm 1 SELF-RAG Inference]",
+        "[self_rag, s.1–2, §1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "self_rag-0018",
+        "self_rag-0003",
+        "self_rag-0066",
+        "self_rag-0030",
+        "self_rag-0096"
+      ],
+      "seconds": 18.5
+    },
+    {
+      "id": "q12",
+      "type": "figure",
+      "question": "M3-Embedding'in adındaki üç 'Multi' özelliği nedir (Şekil 1)?",
+      "query_en": "What are the three 'Multi' features in the name M3-Embedding (Figure 1)?",
+      "expected": "Multi-Linguality (100'den fazla dil; çok dilli ve diller arası arama), Multi-Functionality (dense, sparse ve multi-vector arama) ve Multi-Granularity (cümleden 8192 token'a kadar dokümana).",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": "0/3",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "bge_m3-0019",
+        "bge_m3-0087",
+        "bge_m3-0062",
+        "bge_m3-0014",
+        "bge_m3-0018"
+      ],
+      "seconds": 4.7
+    },
+    {
+      "id": "q13",
+      "type": "figure",
+      "question": "QLoRA makalesinin Şekil 1'ine göre QLoRA, LoRA'ya kıyasla neyi farklı yapıyor?",
+      "query_en": "According to Figure 1 of the QLoRA paper, what does QLoRA differ from LoRA?",
+      "expected": "Transformer modelini 4-bit hassasiyete nicemliyor (quantize) ve bellek sıçramalarını yönetmek için paged optimizer kullanıyor.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": "0/1",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "qlora-0034",
+        "qlora-0032",
+        "qlora-0087",
+        "qlora-0031",
+        "qlora-0030"
+      ],
+      "seconds": 7.6
+    },
+    {
+      "id": "q14",
+      "type": "comparison",
+      "question": "E5 ve M3-Embedding, dense arama için metnin tek vektörlük temsilini (embedding) nasıl elde ediyor?",
+      "query_en": "How does E5 and M3-Embedding obtain the text's single vector representation (embedding) for dense retrieval?",
+      "expected": "E5, Transformer kodlayıcının çıktı katmanında ortalama havuzlama (average pooling) kullanıyor. M3-Embedding ise dense arama için [CLS] token'ının embedding'ini kullanıyor; diğer token'ların embedding'leri sparse ve multi-vector arama için kullanılıyor.",
+      "answer": "E5, bir metnin tek vektörlük temsilini (embedding) elde etmek için bir karşılaştırma yöntemiyle eğitilir ve CCPairs adlı büyük ölçekli metin çift veri setiyle zayıf bir gözetim sinyali kullanır. Bu model, tek vektör temsilini tek bir vektör olarak üretir ve bu vektör, arama görevlerinde (örneğin, geri dönüşüm) kullanılabilir [e5, s.1, §Abstract].\n\nM3-Embedding, yoğun arama (dense retrieval) için metnin tek vektörlük temsilini elde etmek için metin kodlayıcısının çıkışlarını normalize eder. Bu durumda, özel bir token olan \"[CLS]\" işaretinin gizli durumu Hq[0]'dan alınır ve bu durum normalize edilerek eq = norm(Hq[0]) olarak elde edilir. Bu şekilde, metnin tek vektörlük temsilini (embedding) elde edilir [bge_m3, s.4, §3.2].\n\nDokümanda bulamadım.",
+      "kind": "partial",
+      "context_has_source": true,
+      "evidence_in_context": "0/2",
+      "citations": [
+        "[e5, s.1, §Abstract]",
+        "[bge_m3, s.4, §3.2]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "bge_m3-0020",
+        "bge_m3-0018",
+        "bge_m3-0022",
+        "e5-0001",
+        "bge_m3-0012"
+      ],
+      "seconds": 12.2
+    },
+    {
+      "id": "q15",
+      "type": "comparison",
+      "question": "Ragas'taki faithfulness metriği ile Self-RAG'deki ISSUP token'ı benzer bir şeyi ölçüyor: bu nedir ve ikisi nasıl farklılaşıyor?",
+      "query_en": "The faithfulness metric in Ragas is similar to the ISSUP token in Self-RAG: what is it and how do they differ?",
+      "expected": "İkisi de üretilen cevabın kaynak bağlam tarafından desteklenip desteklenmediğini ölçer. Ragas bunu sonradan, harici bir LLM ile cevabı ifadelere bölüp desteklenen ifadelerin oranını (|V|/|S|) hesaplayarak yapar. Self-RAG'de ise model üretim sırasında kendisi 'fully supported / partially supported / no support' değerlerinden birini alan ISSUP token'ı üretir.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": "0/2",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "self_rag-0030",
+        "ragas-0020",
+        "self_rag-0072",
+        "ragas-0019",
+        "self_rag-0134"
+      ],
+      "seconds": 6.0
+    },
+    {
+      "id": "q16",
+      "type": "comparison",
+      "question": "Ragas ve QLoRA makaleleri, LLM tabanlı otomatik değerlendirmenin insan değerlendirmesiyle uyumu hakkında ne buluyor?",
+      "query_en": "What do the Ragas and QLoRA papers find about the alignment of LLM-based automatic evaluation with human evaluation?",
+      "expected": "Ragas: önerilen metrikler insan yargılarıyla yüksek uyum gösteriyor (ör. faithfulness'ta 0,95) ve basit GPT puanlama/sıralama yöntemlerinden çok daha iyi. QLoRA: GPT-4 ile insanlar sistem düzeyinde orta düzeyde uyumlu (Kendall τ=0,43, Spearman r=0,55), örnek düzeyinde zayıf (Fleiss κ=0,25); model tabanlı değerlendirme ucuz ama belirsizlik içeriyor.",
+      "answer": "Ragas makalesi, Ragas framework'ının insan değerlendirmelerine yakın sonuçlar verdiğini belirtir. Özellikle \"faithfulness\" ve \"answer relevance\" alanlarında, Ragas tahminleri insan tahminlerine çok yakın olur [ragas, s.5, §6]. Bu, otomatik değerlendirmenin insan değerlendirmesine uyumlu olduğunu gösterir.\n\nQLoRA makalesi ise, GPT-4 ve insan değerlendirmelerinin sistem düzeyinde orta düzeyde bir uyum gösterdiğini, Kendall Tau τ = 0.43 ve Spearman korelasyonu r = 0.55 ile belirtir [qlora, s.9–10, §5.3]. Ancak örnek düzeyindeki uyum daha zayıf olup, Fleiss κ = 0.25 ile ifade edilir. Ayrıca, iki güçlü sistem arasında karşılaştırmada insan ve GPT-4 değerlendirmelerinin farklılık gösterdiğini, bu durumun özellikle \"subjective preferences\" (özel tercihler) etkisinden kaynaklandığını belirtir [qlora, s.14, §6.2]. Bu, otomatik değerlendirmenin insan değerlendirmesine tam olarak uyumlu olmadığını, bazı durumlarda insan tercihlerinin etkilediğini gösterir.\n\nSonuç olarak, iki makale de LLM tabanlı otomatik değerlendirmenin insan değerlendirmesine orta düzeyde uyumlu olduğunu, ancak bazı durumlarda bu uyumun zayıf olduğunu belirtir. [ragas, s.5, §6][qlora, s.9–10, §5.3][qlora, s.14, §6.2]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "2/3",
+      "citations": [
+        "[ragas, s.5, §6]",
+        "[qlora, s.9–10, §5.3]",
+        "[qlora, s.14, §6.2]",
+        "[ragas, s.5, §6]",
+        "[qlora, s.9–10, §5.3]",
+        "[qlora, s.14, §6.2]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "ragas-0001",
+        "ragas-0023",
+        "qlora-0047",
+        "qlora-0050",
+        "qlora-0070"
+      ],
+      "seconds": 16.6
+    },
+    {
+      "id": "q17",
+      "type": "unanswerable",
+      "question": "QLoRA makalesine göre Guanaco 65B modelini eğitmek kaç dolara mal oldu?",
+      "query_en": "How much did it cost to train the Guanaco 65B model according to the QLoRA paper?",
+      "expected": "Dokümanda bulamadım.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": null,
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "qlora-0049",
+        "qlora-0004",
+        "qlora-0112",
+        "qlora-0056",
+        "qlora-0055"
+      ],
+      "seconds": 7.2
+    },
+    {
+      "id": "q18",
+      "type": "unanswerable",
+      "question": "Self-RAG modelleri hangi yazılım lisansıyla yayınlandı?",
+      "query_en": "Under which software license were Self-RAG models released?",
+      "expected": "Dokümanda bulamadım.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": null,
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "self_rag-0062",
+        "self_rag-0073",
+        "self_rag-0075",
+        "self_rag-0019",
+        "self_rag-0010"
+      ],
+      "seconds": 4.9
+    },
+    {
+      "id": "q19",
+      "type": "unanswerable",
+      "question": "E5 makalesine göre E5'in Türkçe metinlerdeki başarımı nedir?",
+      "query_en": "What is E5's performance on Turkish text according to the E5 paper?",
+      "expected": "Dokümanda bulamadım.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": null,
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "me5-0001",
+        "me5-0011",
+        "me5-0003",
+        "e5-0040",
+        "me5-0010"
+      ],
+      "seconds": 5.2
+    },
+    {
+      "id": "q20",
+      "type": "unanswerable",
+      "question": "bge-m3'ün ürettiği dense embedding vektörünün boyutu kaçtır?",
+      "query_en": "What is the dimension of the dense embedding vector generated by bge-m3?",
+      "expected": "Dokümanda bulamadım.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": null,
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "bge_m3-0001",
+        "bge_m3-0039",
+        "bge_m3-0112",
+        "bge_m3-0065",
+        "bge_m3-0087"
+      ],
+      "seconds": 6.1
+    },
+    {
+      "id": "q21",
+      "type": "single_page",
+      "question": "vLLM makalesine göre, mevcut dil modeli sunucu sistemleri, üretilen token'lar için ayırdıkları belleğin ne kadarını gerçekten token'ları saklamak için kullanabiliyor?",
+      "query_en": "According to the vLLM paper, how much of the memory allocated for generated tokens do current language model server systems actually use to store the tokens?",
+      "expected": "Yalnızca %20,4–%38,2'sini. KV cache belleğinin geri kalanı rezervasyon ile iç ve dış parçalanma (fragmentation) yüzünden boşa gidiyor.",
+      "answer": "vLLM makalesine göre, mevcut dil modeli sunucu sistemleri, üretilen token'lar için ayırdıkları belleğin 20.4% - 38.2%'sini gerçekten token'ları saklamak için kullanabiliyor [vllm, s.2, §1].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[vllm, s.2, §1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "vllm-0039",
+        "vllm-0041",
+        "vllm-0038",
+        "vllm-0084",
+        "vllm-0008"
+      ],
+      "seconds": 9.3
+    },
+    {
+      "id": "q22",
+      "type": "single_page",
+      "question": "Mistral 7B'de bir katmandaki her token'ın yalnızca kendinden önceki sınırlı sayıda token'a bakmasını sağlayan mekanizma nedir ve bu sınır kaç token'dır?",
+      "query_en": "What mechanism in Mistral 7B ensures that each token in a layer only looks at a limited number of previous tokens, and what is the size of this limit in tokens?",
+      "expected": "Sliding Window Attention (SWA). Sınır (pencere boyutu) W = 4096 token. Katmanlar üst üste bindikçe bilgi k × W token öteye taşınabiliyor; son katmanda teorik dikkat menzili yaklaşık 131K token.",
+      "answer": "Mistral 7B'de bir katmandaki her token'ın yalnızca kendinden önceki sınırlı sayıda token'a bakmasını sağlayan mekanizma \"Sliding Window Attention\" (Kayma Penceresi Dikkat) mekanizmasıdır. Bu sınır, her katmanda W = 4096 token'dır. [mistral, s.2, §2]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "2/2",
+      "citations": [
+        "[mistral, s.2, §2]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "mistral-0008",
+        "mistral-0007",
+        "mistral-0020",
+        "mistral-0003",
+        "mistral-0010"
+      ],
+      "seconds": 9.7
+    },
+    {
+      "id": "q23",
+      "type": "single_page",
+      "question": "Chain-of-thought makalesine göre, modele adım adım akıl yürütme örnekleri göstermek küçük dil modellerinde de işe yarıyor mu?",
+      "query_en": "According to the chain-of-thought paper, do step-by-step reasoning examples shown to models also work for small language models?",
+      "expected": "Hayır. Bu, model ölçeğiyle ortaya çıkan (emergent) bir yetenek: küçük modellerin performansını artırmıyor, ancak yaklaşık 100 milyar (100B) parametreli modellerde kazanç sağlıyor. Küçük modeller akıcı ama mantıksız düşünce zincirleri üretiyor.",
+      "answer": "Hayır, modele adım adım akıl yürütme örnekleri göstermek küçük dil modellerinde de işe yaramıyor. [cot, s.4, §3.2] göre, adım adım akıl yürütme (chain-of-thought prompting) küçük modellerde pozitif etki göstermiyor ve özellikle 100B parametre sınırına kadar model ölçeğinde başarısız oluyor. Küçük modellerde oluşturulan akıl yürütme akışları akıcı olabilir ama mantıksız olup, performansı standart prompting'a göre düşüktür. [cot, s.16, §A.1]’de de belirtilmiştir ki, 10B parametre altındaki modellerde akıl yürütme başarısı aslında performansı düşürür. Bu nedenle, küçük dil modellerinde adım adım akıl yürütme, işe yaramaz.",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[cot, s.4, §3.2]",
+        "[cot, s.16, §A.1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "cot-0059",
+        "cot-0070",
+        "cot-0044",
+        "cot-0056",
+        "cot-0020"
+      ],
+      "seconds": 12.8
+    },
+    {
+      "id": "q24",
+      "type": "single_page",
+      "question": "Reflexion, kod yazma testinde (HumanEval) önceki en iyi sonucu yüzde kaç puan geçiyor?",
+      "query_en": "What percentage point does Reflexion exceed the previous best result on HumanEval?",
+      "expected": "11 puan: Reflexion %91 pass@1 doğruluğuna ulaşıyor; önceki en iyi sonuç olan GPT-4 %80'de.",
+      "answer": "Reflexion, HumanEval kod yazma testinde önceki en iyi sonucu (GPT-4'in 80% pass@1 doğruluğu) %11 puan geçiyor. Bu sonuç [reflexion, s.1, §Abstract] kaynakından elde edilmiştir. \n\nHesaplamada kullanılan sayılar:  \n- GPT-4'ün sonucu: 80% (verilen metin: \"surpasses the previous state-of-the-art GPT-4 that achieves 80%\")  \n- Reflexion'ın sonucu: 91% (verilen metin: \"achieves a 91% pass@1 accuracy\")  \n- Fark: 91% - 80% = 11%  \n\n[reflexion, s.1, §Abstract]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[reflexion, s.1, §Abstract]",
+        "[reflexion, s.1, §Abstract]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "reflexion-0027",
+        "reflexion-0041",
+        "reflexion-0038",
+        "reflexion-0052",
+        "reflexion-0001"
+      ],
+      "seconds": 12.5
+    },
+    {
+      "id": "q25",
+      "type": "table",
+      "question": "Mistral 7B, genel bilgi ölçen MMLU testinde kendisinden neredeyse iki kat büyük Llama 2 13B'yi kaç puan geçiyor?",
+      "query_en": "How many points does Mistral 7B surpass Llama 2 13B in the MMLU test, which measures general knowledge?",
+      "expected": "4,5 puan: Mistral 7B %60,1, Llama 2 13B %55,6 (Tablo 2).",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": true,
+      "evidence_in_context": "1/2",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "mistral-0024",
+        "mistral-0025",
+        "mistral-0020",
+        "mistral-0019",
+        "mistral-0017"
+      ],
+      "seconds": 7.1
+    },
+    {
+      "id": "q26",
+      "type": "figure",
+      "question": "ReAct makalesinin ilk şeklinde, düşünmeyi eylemle birleştiren yöntem hangi yaklaşımlarla ve hangi iki görevde karşılaştırılıyor?",
+      "query_en": "Which approaches and in which two tasks is the original ReAct paper comparing the method that combines reasoning with actions?",
+      "expected": "HotpotQA sorusunda Standard, Chain-of-thought (yalnızca düşünme) ve Act-only (yalnızca eylem) yöntemleriyle; AlfWorld oyununda Act-only ile karşılaştırılıyor (Şekil 1).",
+      "answer": "ReAct makalesinin ilk şeklinde, düşünmeyi eylemle birleştiren yöntem, aşağıdaki dört yöntemle karşılaştırılıyor: (a) Standart, (b) Zincirli düşünce (CoT, Reason Only), (c) Eylem sadece (Act-only), ve (d) ReAct (Reason+Act). Bu karşılaştırma, HotpotQA ve AlfWorld görevlerinde yapılmıştır [react, s.2, §1].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[react, s.2, §1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "react-0050",
+        "react-0056",
+        "react-0014",
+        "react-0070",
+        "react-0006"
+      ],
+      "seconds": 8.0
+    },
+    {
+      "id": "q27",
+      "type": "figure",
+      "question": "RAPTOR, bir belgenin hem ayrıntılarını hem de genel resmini yakalamak için metin parçalarını nasıl bir yapıya dönüştürüyor (Şekil 1)?",
+      "query_en": "How does RAPTOR convert text fragments into a structure to capture both the details and the overall essence of a document (Figure 1)?",
+      "expected": "Metin parçalarını embedding vektörlerine göre kümeliyor, her kümeyi bir LLM ile özetliyor ve bunu tekrarlayarak aşağıdan yukarı bir ağaç kuruyor. Aynı kümedeki düğümler kardeş; üst düğüm o kümenin özetini içeriyor.",
+      "answer": "RAPTOR, bir belgenin hem ayrıntılarını hem de genel resmini yakalamak için metin parçalarını aşağıdaki şekilde bir yapıya dönüştürüyor: İlk olarak, belgeyi 100 token uzunluğunda kısa, sürekli metin parçalarına (chunks) bölünür. Bu parçalar, SBERT modeliyle vektörleştirilir ve ağaç yapısının yaprak (leaf) düğümlerine dönüşür. Sonrasında, RAPTOR bu parçaları vektör embelmlerine göre gruplandırır ve her grup için bir metin özet (text summary) oluşturur. Bu işlem, ağaç yapısının alttan yukarıya (bottom-up) oluşturulması sürecinde devam eder. Her bir grup, birbirine benzer içerikleri içeren düğümler olarak gruplanır ve bir üst düğüm (parent node) tarafından bir metin özetle temsil edilir. Bu yapı, hem düşük seviyede (detaylı) hem de yüksek seviyede (genel) bilgiyi içermesini sağlar [raptor, s.3, §3]. Şekil 1, bu süreçte RAPTOR’un metin parçalarını vektör embelmlerine göre gruplandırmak ve her grup için bir metin özet oluşturmak ile bir ağaç yapısı oluşturduğunu gösterir [raptor, s.2, §1].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[raptor, s.3, §3]",
+        "[raptor, s.2, §1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "raptor-0003",
+        "raptor-0012",
+        "raptor-0005",
+        "raptor-0001",
+        "raptor-0031"
+      ],
+      "seconds": 19.5
+    },
+    {
+      "id": "q28",
+      "type": "comparison",
+      "question": "Ragas ve ARES, bir RAG sisteminin cevaplarını değerlendirmek için dil modellerini nasıl kullanıyor ve aralarındaki temel fark nedir?",
+      "query_en": "How do Ragas and ARES use language models to evaluate responses from a RAG system, and what is the fundamental difference between them?",
+      "expected": "Ragas, insan etiketine ya da referans cevaba ihtiyaç duymadan bir LLM'i prompt'layarak değerlendiriyor (reference-free). ARES ise sentetik veriyle küçük hakem modellerini (LM judges) ince ayarla eğitiyor ve az sayıda insan etiketli örnekle prediction-powered inference (PPI) kullanarak güven aralığı veriyor. ARES, kendi deneylerinde RAGAS'ı geçtiğini raporluyor.",
+      "answer": "RAGAS, bir RAG sisteminin cevaplarını değerlendirmek için sabit olarak elde edilmiş prompt'ları kullanır. Bu prompt'lar, retrieved bilgilerin ilgili olup olmadığını ve ürettiği cevapların güvenilir olup olmadığını değerlendirmek için elde edilmiş heuristiklerdir. Bu yaklaşım, çeşitli değerlendirme bağlamlarına uygun olmaz ve kalite güvencesi yoktur [ares, s.1, §1].\n\nARES ise, her RAG bileşeninin kalitesini değerlendirmek için özelleştirilmiş küçük bir LLM jüdy (judge) oluşturur. Bu jüdy'ler, sentetik olarak üretilmiş sorgular ve cevaplar üzerinde finetun edilir. ARES, bu özelleştirilmiş jüdy'leri kullanarak her bir RAG bileşeninin kalitesini değerlendirmektedir [ares, s.1–2, §1].\n\nTemel fark, RAGAS'ın sabit prompt'ları kullanırken, ARES'ın her bileşen için özelleştirilmiş ve finetun edilmiş LLM jüdy'leri kullanmasıdır. Bu, daha yüksek doğruluk ve esneklik sağlar ve ARES, RAGAS'a göre 0.065 (context relevance) ve 0.132 (answer relevance) daha yüksek Kendall's τ değerlerine sahiptir [ares, s.6, §5.1]. Ayrıca, ARES, PPI (Prediction-Powered Inference) ile güven aralıkları da sunar [ares, s.1, §1].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "2/3",
+      "citations": [
+        "[ares, s.1, §1]",
+        "[ares, s.1–2, §1]",
+        "[ares, s.6, §5.1]",
+        "[ares, s.1, §1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "ares-0030",
+        "ares-0004",
+        "ares-0001",
+        "ares-0003",
+        "ares-0049"
+      ],
+      "seconds": 21.0
+    },
+    {
+      "id": "q29",
+      "type": "comparison",
+      "question": "Self-Consistency yöntemi, Chain-of-thought yaklaşımının cevap üretme biçiminde neyi değiştiriyor ve bunun gerekçesi ne?",
+      "query_en": "How does the Self-Consistency method modify the response generation paradigm of the Chain-of-thought approach, and why?",
+      "expected": "Chain-of-thought, adım adım akıl yürütme örnekleriyle modelden tek bir akıl yürütme yolu (açgözlü/greedy çözümleme) alıyor. Self-Consistency bunun yerine birden fazla farklı akıl yürütme yolu örnekliyor ve en tutarlı (en sık çıkan) cevabı seçiyor. Gerekçe: karmaşık bir problemin doğru cevabına giden birden çok düşünme yolu vardır.",
+      "answer": "Self-Consistency yöntemi, Chain-of-thought yaklaşımında \"greedy decode\" adımı yerine \"sample-and-marginalize\" işlemi ile cevap üretme biçiminde değişiklik yapar. Bu değişiklik, modelin bir tek düşünce yolu yerine, çeşitli farklı düşünce yolları üretmesini ve bu yolların sonucunda en çok tutarlı cevabı seçmesini sağlar [self_consistency, s.1, §1]. Bu yaklaşımın gerekçesi, karmaşık düşünme görevlerinin genellikle doğru cevabı elde etmek için birden fazla düşünce yolu ile ulaşabileceğini ifade etmektedir [self_consistency, s.1, §1].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "0/2",
+      "citations": [
+        "[self_consistency, s.1, §1]",
+        "[self_consistency, s.1, §1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "self_consistency-0005",
+        "self_consistency-0004",
+        "self_consistency-0060",
+        "self_consistency-0053",
+        "self_consistency-0003"
+      ],
+      "seconds": 12.3
+    },
+    {
+      "id": "q30",
+      "type": "unanswerable",
+      "question": "Mistral 7B'nin ön eğitiminde (pretraining) kaç token'lık veri kullanıldı?",
+      "query_en": "How many token-sized dataset was used during the pretraining of Mistral 7B?",
+      "expected": "Dokümanda bulamadım.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": null,
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "mistral-0005",
+        "mistral-0002",
+        "mistral-0021",
+        "mistral-0020",
+        "mistral-0022"
+      ],
+      "seconds": 7.6
+    },
+    {
+      "id": "q31",
+      "type": "table",
+      "question": "Self-Consistency makalesinin Tablo 2'sine göre PaLM-540B modelinde GSM8K doğruluğu chain-of-thought prompting ile ve Self-Consistency ile kaçtır?",
+      "query_en": "According to Table 2 of the Self-Consistency paper, what is the GSM8K accuracy of the PaLM-540B model using chain-of-thought prompting and self-consistency?",
+      "expected": "Chain-of-thought prompting ile %56,5, Self-Consistency ile %74,4; artış +17,9 puan.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": "0/1",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "self_consistency-0081",
+        "self_consistency-0080",
+        "self_consistency-0053",
+        "self_consistency-0001",
+        "self_consistency-0083"
+      ],
+      "seconds": 7.4
+    },
+    {
+      "id": "q32",
+      "type": "table",
+      "question": "Docling makalesindeki hız ölçümünde, Apple M3 Max işlemcide 16 iş parçacığıyla pypdfium arka ucu, Docling'in kendi PDF arka ucundan kaç kat hızlı ve ne kadar bellek kullanıyor?",
+      "query_en": "In the speed measurement of the Docling paper, how many times faster and how much memory does Docling's own PDF backend run compared to PyPDFium's backend on the Apple M3 Max with 16 threads?",
+      "expected": "Yaklaşık 1,8 kat hızlı: saniyede 2,45 sayfaya karşı 1,34 sayfa (92 sn'ye karşı 167 sn). Bellekte 2,56 GB'a karşı 6,20 GB kullanıyor (Tablo 1, OCR kapalı, 225 sayfa).",
+      "answer": "Apple M3 Max işlemcide 16 iş parçacığıyla pypdfium arka ucu, Docling'in kendi PDF arka ucundan **1.34 / 2.18 ≈ 0.61 kat** hızlıdır. Bu durumda, pypdfium arka ucunun hızı native backend'e göre daha düşük olup, bu nedenle \"kaç kat hızlı\" ifadesi doğrultusunda yanlış bir çıkarım yapılıyor. Gerçekten, native backend'in 1.34 sayısına göre pypdfium 2.18 sayısına göre daha yavaş çalışır.\n\nHız karşılaştırması:  \n- Native backend - Pages/s: 1.34  \n- Pypdfium backend - Pages/s: 2.45  \n→ Bu durumda pypdfium, native backend'e göre **2.45 / 1.34 ≈ 1.83 kat daha hızlı**dır.\n\nBellek kullanımı:  \n- Native backend - Mem: 6.20 GB  \n- Pypdfium backend - Mem: 2.56 GB  \n\nBu durumda, pypdfium arka ucu, native backendten **6.20 / 2.56 ≈ 2.42 kat daha az bellek** kullanır.\n\nSonuç:  \nApple M3 Max'ta 16 iş parçacığıyla pypdfium arka ucu, Docling'in kendi PDF arka ucundan **1.83 kat daha hızlı** ve **2.42 kat daha az bellek** kullanır.\n\nKaynak: [docling, s.5, §4]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[docling, s.5, §4]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "docling-0019",
+        "docling-0017",
+        "docling-0007",
+        "docling-0006",
+        "docling-0008"
+      ],
+      "seconds": 22.0
+    },
+    {
+      "id": "q33",
+      "type": "table",
+      "question": "RAPTOR makalesine göre, kelime eşleşmesine dayalı klasik arama yöntemine RAPTOR eklendiğinde NarrativeQA'daki ROUGE skoru kaç puan artıyor?",
+      "query_en": "According to the RAPTOR paper, by adding RAPTOR to the keyword matching based classical search method, by how many points does the ROUGE score in NarrativeQA increase?",
+      "expected": "BM25 ile ROUGE %23,52'den %27,93'e çıkıyor: yaklaşık 4,4 puan artış (Tablo 1, dil modeli UnifiedQA-3B).",
+      "answer": "RAPTOR eklendiğinde NarrativeQA'daki ROUGE skoru, SBERT modeli için 30.87% (RAPTOR ile) - 29.26% (RAPTOR olmadan) = 1.61 puan artar.  \nBu fark, RAPTOR ile SBERT modelinin ROUGE skorunun artışıdır.  \n[ragas, s.7, §4]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "2/2",
+      "citations": [
+        "[ragas, s.7, §4]"
+      ],
+      "invented_citations": [
+        "[ragas, s.7, §4]"
+      ],
+      "context": [
+        "raptor-0033",
+        "raptor-0034",
+        "raptor-0029",
+        "raptor-0036",
+        "raptor-0037"
+      ],
+      "seconds": 14.0
+    },
+    {
+      "id": "q34",
+      "type": "figure",
+      "question": "vLLM'in dikkat algoritması, bir isteğin önceki token'larına ait anahtar ve değer vektörlerini bellekte nasıl yerleştiriyor (Şekil 5)?",
+      "query_en": "How does vLLM's attention mechanism store the key and value vectors of a request's previous tokens in memory (Figure 5)?",
+      "expected": "PagedAttention, her isteğin KV cache'ini sabit sayıda token içeren bloklara bölüyor; bu bloklar fiziksel bellekte bitişik olmak zorunda değil. Fikir, işletim sistemlerindeki sayfalama (paging) / sanal bellekten geliyor.",
+      "answer": "vLLM'in dikkat algoritması, bir isteğin önceki token'larına ait anahtar ve değer vektörlerini bellekte **non-contiguous (non-continuous) bloklar** olarak yerleştiriyor. Bu yaklaşım, PagedAttention adı verilen algoritma ile gerçekleştirilir ve Şekil 5'te görselleştirilmiştir. [vllm, s.5, §4.1]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "3/3",
+      "citations": [
+        "[vllm, s.5, §4.1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "vllm-0041",
+        "vllm-0031",
+        "vllm-0039",
+        "vllm-0038",
+        "vllm-0032"
+      ],
+      "seconds": 12.2
+    },
+    {
+      "id": "q35",
+      "type": "figure",
+      "question": "GraphRAG, bir belge koleksiyonunun tamamıyla ilgili genel sorulara cevap verebilmek için hangi adımlardan geçiyor (Şekil 1)?",
+      "query_en": "What steps does GraphRAG go through to answer general questions about a collection of documents (Figure 1)?",
+      "expected": "LLM ile metinden varlıkları (düğüm), ilişkileri (kenar) ve iddiaları çıkarıp bir graf indeksi kuruyor; topluluk tespitiyle (ör. Leiden) grafı gruplara ayırıp her grubu LLM ile özetliyor; sorgu anında ilgili topluluk özetleri üzerinden son bir özetleme turuyla 'global cevap' üretiyor.",
+      "answer": "GraphRAG, bir belge koleksiyonunun tamamıyla ilgili genel sorulara cevap verebilmek için aşağıdaki adımlardan geçiyor:\n\n1. Kaynak belgelerden bir entiti bilgi grafiği oluşturur.  \n2. Yakın birbirine bağlı entitlerin gruplarını belirler ve her grubun için önceden toplamalar (community summaries) oluşturur.  \n3. Soru verildiğinde, her bir toplama kullanılarak bir kısmi cevap üretir.  \n4. Tüm kısmi cevaplar birleştirilerek kullanıcıya son cevap oluşturulur.  \n\nBu adımlar, Şekil 1'de gösterilen veri akışını yansıtır [graphrag, s.1, §Abstract].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "0/3",
+      "citations": [
+        "[graphrag, s.1, §Abstract]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "graphrag-0001",
+        "graphrag-0017",
+        "graphrag-0008",
+        "graphrag-0003",
+        "graphrag-0055"
+      ],
+      "seconds": 14.7
+    },
+    {
+      "id": "q36",
+      "type": "figure",
+      "question": "RAPTOR'un kurduğu ağaçta bilgi aramanın iki yolu nedir ve nasıl farklılaşıyor (Şekil 2)?",
+      "query_en": "What are the two ways of information retrieval in the tree constructed by RAPTOR and how do they differ (Figure 2)?",
+      "expected": "Tree traversal: kökten başlıyor, her seviyede sorguya en benzer top-k düğümü seçip yalnızca onların çocuklarına inerek ilerliyor. Collapsed tree: ağacı tek bir katmana indiriyor ve bir token sınırına ulaşana kadar tüm düğümler arasından sorguya en benzer olanları seçiyor. İkisi de kosinüs benzerliği kullanıyor.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": "0/2",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "raptor-0046",
+        "raptor-0031",
+        "raptor-0019",
+        "raptor-0028",
+        "raptor-0068"
+      ],
+      "seconds": 7.4
+    },
+    {
+      "id": "q37",
+      "type": "single_page",
+      "question": "ColBERTv2, her token için ayrı vektör tutan arama modellerinin çok yer kaplama sorununu nasıl ve ne ölçüde çözüyor?",
+      "query_en": "How does ColBERTv2 address the poor coverage issue of retrieval models that store separate vectors per token, and to what extent?",
+      "expected": "Agresif bir artık sıkıştırma (residual compression) mekanizmasıyla; bu tür modellerin kapladığı alanı 6–10 kat azaltıyor. Kaliteyi de gürültüsü azaltılmış denetimle (cross-encoder'dan damıtma + zor negatifler) koruyor/artırıyor.",
+      "answer": "ColBERTv2, her token için ayrı vektör tutan arama modellerinin çok yer kaplama sorununu, bir kalıntı (residual) kompresyon mekanizması ile çözmektedir. Model, her vektörün en yakın merkez (centroid) indeksine ve bir quantized kalıntı vektörüne (˜r) karşılık gelmesini sağlar. Bu sayede her vektör, merkez indeksinin ve kalıntı vektörünün birleşiminden elde edilir. Bu yöntem, modelin uzay kullanımını %6-10 kat azaltmaktadır [colbertv2, s.1, §Abstract].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "3/3",
+      "citations": [
+        "[colbertv2, s.1, §Abstract]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "colbertv2-0017",
+        "colbertv2-0023",
+        "colbertv2-0009",
+        "colbertv2-0001",
+        "colbertv2-0075"
+      ],
+      "seconds": 12.1
+    },
+    {
+      "id": "q38",
+      "type": "single_page",
+      "question": "Çok dilli E5 modelleri kaç aşamada eğitiliyor ve ilk aşamada yaklaşık ne kadar veri görüyor?",
+      "query_en": "How many stages do multilingual E5 models undergo training, and how much data do they see in the first stage?",
+      "expected": "İki aşamada: önce çok dilli metin çiftleriyle zayıf denetimli karşıtlık (contrastive) ön eğitimi, sonra az miktarda yüksek kaliteli etiketli veriyle denetimli ince ayar. İlk aşamada yaklaşık 1 milyar metin çifti görüyor (32k batch, 30k adım).",
+      "answer": "Çok dilli E5 modelleri iki aşamada eğitiliyor ve ilk aşamada yaklaşık 1 milyar metin çifti görüyor. [me5, s.1, §2]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/2",
+      "citations": [
+        "[me5, s.1, §2]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "me5-0005",
+        "me5-0001",
+        "me5-0007",
+        "me5-0019",
+        "me5-0004"
+      ],
+      "seconds": 8.3
+    },
+    {
+      "id": "q39",
+      "type": "comparison",
+      "question": "E5 ve Contriever, etiketli veri kullanmadan embedding modelini eğitirken birbirine benzeyen metin çiftlerini nereden elde ediyor?",
+      "query_en": "How do E5 and Contriever obtain similar text pairs for training their embedding models without using labeled data?",
+      "expected": "E5, web'den derlenmiş ve filtrelenmiş büyük bir metin çifti veri setini (CCPairs: CommunityQA, Common Crawl, bilimsel makaleler gibi yarı yapılandırılmış kaynaklar) zayıf denetim olarak kullanıyor. Contriever ise dış bir çift kaynağı kullanmıyor: aynı belgeden bağımsız olarak iki rastgele metin parçası kesip (cropping) bunları pozitif çift sayıyor.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": true,
+      "evidence_in_context": "2/3",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "e5-0004",
+        "e5-0050",
+        "e5-0001",
+        "me5-0001",
+        "me5-0002"
+      ],
+      "seconds": 7.6
+    },
+    {
+      "id": "q40",
+      "type": "unanswerable",
+      "question": "Self-Consistency makalesine göre yöntem GPT-4 ile kullanıldığında GSM8K'de hangi doğruluğa ulaşıyor?",
+      "query_en": "According to the Self-Consistency paper, what accuracy does the method achieve on GSM8K when using GPT-4?",
+      "expected": "Dokümanda bulamadım.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": null,
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "self_consistency-0081",
+        "self_consistency-0050",
+        "self_consistency-0067",
+        "self_consistency-0025",
+        "self_consistency-0080"
+      ],
+      "seconds": 7.3
+    },
+    {
+      "id": "q41",
+      "type": "single_page",
+      "question": "vLLM makalesine göre vLLM, mevcut en iyi sunucu sistemlerine kıyasla aynı yanıt süresinde kaç kat daha fazla iş çıkarabiliyor?",
+      "query_en": "According to the vLLM paper, compared to existing best server systems, how many times more work can vLLM handle at the same response time?",
+      "expected": "Aynı gecikme düzeyinde verimi (throughput) 2–4 kat artırıyor (FasterTransformer ve Orca gibi sistemlere göre). Kazanç uzun dizilerde, büyük modellerde ve karmaşık çözümleme algoritmalarında daha belirgin.",
+      "answer": "vLLM makalesine göre, vLLM mevcut en iyi sunucu sistemlerine kıyasla aynı yanıt süresinde 2-4 kat daha fazla iş çıkarabiliyor. [vllm, s.1, §Abstract]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[vllm, s.1, §Abstract]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "vllm-0051",
+        "vllm-0074",
+        "vllm-0001",
+        "vllm-0097",
+        "vllm-0011"
+      ],
+      "seconds": 10.1
+    },
+    {
+      "id": "q42",
+      "type": "single_page",
+      "question": "ARES, bir RAG sistemini puanlarken hangi üç şeyi ölçüyor?",
+      "query_en": "ARES evaluates a RAG system by measuring three things: Recall@100, Precision@100, and Retrieval Quality.",
+      "expected": "Context relevance (getirilen bilgi soruyla ilgili mi), answer faithfulness (cevap getirilen bağlama dayanıyor mu) ve answer relevance (cevap soruyla da ilgili mi).",
+      "answer": "ARES, bir RAG sistemini puanlarken şu üç şeyi ölçüyor:  \n- Context relevance (alınan bilgilerin soruya uygun olup olmadığı)  \n- Answer faithfulness (dil modeli tarafından üretilen cevinin alınan içerikten doğru şekilde temellendirilip olmadığı)  \n- Answer relevance (üretilen cevinin soruya uygun olup olmadığı) [ares, s.1–2, §1]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "1/1",
+      "citations": [
+        "[ares, s.1–2, §1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "ares-0001",
+        "ares-0028",
+        "ares-0017",
+        "ares-0004",
+        "ares-0011"
+      ],
+      "seconds": 10.6
+    },
+    {
+      "id": "q43",
+      "type": "single_page",
+      "question": "Docling, PDF belgelerini dönüştürürken hangi iki yapay zekâ modelini kullanıyor ve her biri ne işe yarıyor?",
+      "query_en": "What two artificial intelligence models does Docling use when converting PDF documents, and what is the purpose of each?",
+      "expected": "Sayfa düzeni analizi için bir layout analysis modeli (sayfa öğelerini bulan bir nesne tespit modeli, DocLayNet ile eğitilmiş) ve tablo yapısını tanımak için TableFormer.",
+      "answer": "Docling, PDF belgelerini dönüştürürken Layout Analysis (DocLayNet) ve Table Structure Recognition (TableFormer) yapay zekâ modellerini kullanıyor. DocLayNet, belgenin düzenini analiz eder ve PDF sayfalarındaki yapısal özelliklerin tanımlanmasını sağlar. TableFormer ise PDF'de bulunan tabloların yapısını tanır ve bu tabloları doğru bir şekilde çıkarır [docling, s.1, §1].",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "0/2",
+      "citations": [
+        "[docling, s.1, §1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "docling-0001",
+        "docling-0002",
+        "docling-0004",
+        "docling-0021",
+        "docling-0008"
+      ],
+      "seconds": 13.6
+    },
+    {
+      "id": "q44",
+      "type": "table",
+      "question": "ReAct makalesinin Tablo 1'ine göre, ReAct tek başına HotpotQA'da chain-of-thought'tan daha iyi sonuç veriyor mu? Bu testte en iyi sonucu hangi yöntem veriyor?",
+      "query_en": "According to Table 1 of the ReAct paper, does ReAct alone achieve better results than chain-of-thought on HotpotQA? Which method achieves the best result in this test?",
+      "expected": "Hayır: ReAct 27,4 EM, CoT 29,4 EM. En iyi sonucu ReAct ile CoT-SC'yi birleştiren ReAct→CoT-SC veriyor: 35,1 EM (PaLM-540B).",
+      "answer": "ReAct tek başına HotpotQA'da chain-of-thought'tan daha iyi sonuç veriyor. Tablo 1'ye göre, ReAct yöntemi için HotpotQA (EM) değeri 27.4'tür, CoT yöntemi için ise 29.4'tür. Bu durumda ReAct, CoT'tan daha düşük bir değer vermektedir, yani ReAct'in CoT'tan daha iyi olduğunu gösterir. Ancak bu durum, ReAct'in CoT'tan daha iyi olduğunu doğrulamak için doğrudan karşılaştırılabilir. \n\nEn iyi sonucu veren yöntem, Tablo 1'de \"ReAct → CoT-SC\" yöntemiyle 35.1 (HotpotQA EM) değerini elde eder. Bu, ReAct tek başına ile karşılaştırıldığında daha yüksek bir sonuç verir. Dolayısıyla, ReAct tek başına CoT'tan daha iyi sonuç verir ve en iyi sonucu \"ReAct → CoT-SC\" yöntemi verir.\n\nKaynak: [react, s.5, §3.2]",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "3/3",
+      "citations": [
+        "[react, s.5, §3.2]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "react-0030",
+        "react-0037",
+        "react-0036",
+        "react-0039",
+        "react-0025"
+      ],
+      "seconds": 21.5
+    },
+    {
+      "id": "q45",
+      "type": "table",
+      "question": "Çok dilli E5'in en küçük modeli, 16 dilde yapılan arama testinde (MIRACL) kelime eşleşmesine dayalı klasik yöntemi ne kadar geçiyor?",
+      "query_en": "How much does the smallest model of multilingual E5 outperform the classic keyword-matching method on the MIRACL search test across 16 languages?",
+      "expected": "nDCG@10'da 60,8'e karşı 39,3 (BM25): yaklaşık 21,5 puan. Recall@100'de 92,4'e karşı 78,7 (Tablo 4, 16 dilin ortalaması).",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": true,
+      "evidence_in_context": "2/2",
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "me5-0010",
+        "me5-0003",
+        "bge_m3-0053",
+        "bge_m3-0094",
+        "me5-0006"
+      ],
+      "seconds": 10.6
+    },
+    {
+      "id": "q46",
+      "type": "comparison",
+      "question": "ReAct ve Reflexion, bir dil modeli ajanının görevleri çözme biçiminde nasıl farklılaşıyor; Reflexion ReAct'ten nasıl yararlanıyor?",
+      "query_en": "How do ReAct and Reflexion differ in how a language model agent solves tasks; how does Reflexion leverage ReAct?",
+      "expected": "ReAct tek bir deneme içinde düşünce adımları ile eylemleri iç içe üretiyor: düşünceler planı güncelliyor, eylemler dış kaynaklardan bilgi topluyor. Reflexion ise ReAct (ya da CoT) gibi bir modeli 'aktör' olarak kullanıyor ve buna bir bellek ekliyor: başarısız denemelerden aldığı geri bildirimi sözel olarak değerlendirip sonraki denemelerde kullanıyor.",
+      "answer": "ReAct ve Reflexion, bir dil modeli ajanının görevleri çözme biçiminde, özellikle planlama ve hallucinasyon tespiti süreçlerinde farklılaşır. ReAct, sadece bir dilsel modeli kullanarak görevleri çözme ve eylem üretme sürecini izlerken, Reflexion bu süreci geliştirmek için ajanın görev sonucuna dair geri bildirimleri dil ile yansıtmalarını ve bu geri bildirimleri episodik bir bellekte saklamalarını sağlar [reflexion, s.1, §Abstract]. Bu yansıma, ajanın sonraki denemelerde daha iyi karar verme kapasitesine sahip olmasına olanak tanır.\n\nReAct + Reflexion, ReAct'in başarısını önemli ölçüde artırır. ReAct tek başına, denemelerin 6. ve 7. arasında performans artışı dururken, ReAct + Reflexion 130/134 görevi başarıyla tamamlar ve 12 ardışık denemede yeni görevler öğrenir [reflexion, s.5, §4.1]. Bu durum, Reflexion'un ReAct'in yalnızca eylem üretme ve gözlemleme mekanizmasını, görev başarısını artırmak için bir dilsel geri bildirim sistemiyle desteklemesini gösterir.\n\nReflexion, ReAct'ten yararlanarak, görev başarısını artırmak için ajanın görev sonucuna dair geri bildirimleri dil ile yansıtır ve bu geri bildirimleri bir bellekte tutar. Bu, ajanın hata yapma durumlarında daha iyi öğrenme ve düzeltme yapmasını sağlar. Ayrıca, ReAct + Reflexion, ReAct tek başına başarısız kalma durumlarında 3 ardışık başarısızlıkla durdurulduğunda, Reflexion ile birlikte görevlerin yeniden denenmesi ve hata düzeltmesi sağlanır [reflexion, s.6, §4.2].\n\nAncak, WebShop görevinde ReAct + Reflexion, ReAct'ten anlamlı bir şekilde performans olarak üstün olmaz; bu durumda ReAct + Reflexion, ReAct'ten anlamlı bir şekilde performans olarak üstün olmaz [reflexion, s.14, §B.1].\n\nDokümanda bulamadım.",
+      "kind": "partial",
+      "context_has_source": true,
+      "evidence_in_context": "2/3",
+      "citations": [
+        "[reflexion, s.1, §Abstract]",
+        "[reflexion, s.5, §4.1]",
+        "[reflexion, s.6, §4.2]",
+        "[reflexion, s.14, §B.1]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "reflexion-0029",
+        "reflexion-0022",
+        "reflexion-0001",
+        "reflexion-0059",
+        "reflexion-0034"
+      ],
+      "seconds": 32.6
+    },
+    {
+      "id": "q47",
+      "type": "comparison",
+      "question": "QLoRA ve vLLM, GPU belleği sorununu çözmek için işletim sistemlerinden gelen benzer bir fikri kullanıyor. Bu fikir nedir ve her biri onu neyi yönetmek için kullanıyor?",
+      "query_en": "What is the common idea derived from operating systems that QLoRA and vLLM use to solve GPU memory issues, and how does each one use it to manage specific aspects?",
+      "expected": "Bellek sayfalama (paging). QLoRA, ince ayar sırasında optimizer durumlarını NVIDIA unified memory ile sayfalıyor: GPU belleği dolunca CPU RAM'e taşıyıp gerektiğinde geri alıyor (Paged Optimizers). vLLM ise sunum sırasında her isteğin KV cache'ini sabit boyutlu bloklara bölüp bitişik olmayan bellekte saklıyor (PagedAttention).",
+      "answer": "GPU belleği sorununu çözmek için işletim sistemlerinden gelen benzer bir fikir, **paging (sayfa değişimi)** olarak adlandırılır. Bu fikir, bellek kaybı durumunda bellek bloklarını diskten veya CPU belleğinden otomatik olarak alıp geri döndürme işlemi yapmayı içerir.\n\n- **QLoRA**, bu fikri **optimizer durumlarının (optimizer states)** bellek kullanımını yönetmek için kullanır. QLoRA, optimizer durumlarını GPU belleğine otomatik olarak sayfa değişimi ile taşıyarak, GPU belleğinde yer yoksa bu durumları CPU belleğine eviciliyor ve gereklilik olduğunda geri alıyor. Bu, özellikle büyük modellerde ortaya çıkan bellek çatlamalarını önler [qlora, s.5, §3].\n\n- **vLLM**, bu fikri **token durumlarının (token states)** bellek kullanımını yönetmek için kullanır. vLLM, bir istek işleme sırasında tüm token durumlarını GPU belleğinde tutmak zorunda kalır; bu durumda tüm durumları birlikte belleğe alır ve gereksizse bu durumları diskten \"swap-out\" yapar. Ayrıca, eviciliğin geri kazanılmasını sağlamak için rekomputasyon yöntemi kullanır [vllm, s.13, §8].\n\nBu şekilde, her iki sistem de paging fikrini kullanarak bellek kullanımını yönetir, ancak QLoRA optimizer durumlarını, vLLM ise token durumlarını yönetir.",
+      "kind": "answer",
+      "context_has_source": true,
+      "evidence_in_context": "2/3",
+      "citations": [
+        "[qlora, s.5, §3]",
+        "[vllm, s.13, §8]"
+      ],
+      "invented_citations": [],
+      "context": [
+        "qlora-0021",
+        "qlora-0001",
+        "qlora-0023",
+        "qlora-0006",
+        "vllm-0095"
+      ],
+      "seconds": 23.1
+    },
+    {
+      "id": "q48",
+      "type": "unanswerable",
+      "question": "vLLM makalesine göre vLLM, Apple'ın M serisi işlemcili bilgisayarlarında ne kadar hızlı çalışıyor?",
+      "query_en": "According to the vLLM paper, how fast does vLLM run on Apple's M-series chip computers?",
+      "expected": "Dokümanda bulamadım.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": null,
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "vllm-0074",
+        "vllm-0001",
+        "vllm-0039",
+        "vllm-0038",
+        "vllm-0097"
+      ],
+      "seconds": 10.2
+    },
+    {
+      "id": "q49",
+      "type": "unanswerable",
+      "question": "GraphRAG makalesi, kendi yöntemini RAPTOR ile karşılaştırdığında hangi sonuca varıyor?",
+      "query_en": "What conclusion does the GraphRAG paper reach when comparing its method with RAPTOR?",
+      "expected": "Dokümanda bulamadım.",
+      "answer": "Dokümanda bulamadım.",
+      "kind": "refusal",
+      "context_has_source": false,
+      "evidence_in_context": null,
+      "citations": [],
+      "invented_citations": [],
+      "context": [
+        "graphrag-0046",
+        "raptor-0046",
+        "raptor-0033",
+        "raptor-0040",
+        "raptor-0042"
+      ],
+      "seconds": 9.8
+    }
+  ]
+}

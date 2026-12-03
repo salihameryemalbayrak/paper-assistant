@@ -164,9 +164,10 @@ Repo iskeleti oluştukça doldurulacak:
 | Qdrant başlatma / durdurma | `docker compose -f infra/docker-compose.yml up -d qdrant` / `... down` |
 | İndeksleme (Qdrant) | `uv run python -m ingest.index` (`--model BAAI/bge-m3` ile başka model) |
 | Soru sorma (CLI) | `uv run python -m app.ask "soru"` |
-| Hızlı eval (retrieval) | `uv run python -m eval.run --fast` (`--retriever hybrid_en`, `--reranker minilm_en`, `--depth 20`, `--model ...`; varyantlar `app/retrieval.py`, reranker'lar `app/rerank.py`) |
+| Soru sorma, akış seçimi | `app.ask` `ANSWER_FLOW`'u izler (varsayılan `graph`: ret gelince 10 chunk'la bir kez daha; `chain`: tek cevap). Her zaman graf: `uv run python -m app.graph "soru"` (D56) |
+| Hızlı eval (retrieval) | `uv run python -m eval.run --fast` (`--retriever hybrid_en`, `--reranker minilm_en`, `--depth 20`, `--bm25-weight 2`, `--model ...`; varyantlar `app/retrieval.py`, reranker'lar `app/rerank.py`) |
 | Eval sorularının kanıt kontrolü | `uv run python -m eval.check_evidence` (ifade biçimi: `uv run python -m eval.check_phrasing`) |
-| Cevap eval (LLM) | `uv run python -m eval.run --answers` (retriever `.env`'deki `RETRIEVER`; tek seferlik: `RETRIEVER=dense uv run ...`; bağlam boyutu `CONTEXT_K=8`; kanıt bağlamda garantili: `--oracle`, D51) |
+| Cevap eval (LLM) | `uv run python -m eval.run --answers` (retriever `.env`'deki `RETRIEVER`; tek seferlik: `RETRIEVER=dense uv run ...`; bağlam boyutu `CONTEXT_K=8`; kanıt bağlamda garantili: `--oracle`, D51, yalnızca `ANSWER_FLOW=chain` ile; prompt sürümü `PROMPT_VERSION=v2`, D53; akış `ANSWER_FLOW`'dan, D56: 2026-12-03 öncesi sonuçlarla karşılaştırmada `ANSWER_FLOW=chain`) |
 | Dayanıklılık testi (küçük harfli sorular, LLM) | `uv run python -m eval.robustness` → `docs/benchmarks/robustness/` |
 | Model karşılaştırması (cevap) | `LLM_MODEL=<model> uv run python -m eval.run --answers --stored-translations` (kayıtlı çeviriler: bellekte tek model; D48) |
 | LLM hız ölçümü | `uv run python -m eval.llm_speed build docs/benchmarks/answers/<dosya>.json` → `uv run python -m eval.llm_speed run` (Docker kapalıyken; takas sonuçla birlikte yazılır) |

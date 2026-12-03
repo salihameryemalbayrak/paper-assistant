@@ -29,9 +29,11 @@ flowchart LR
         tc --> d1["dense search<br/>(TR)"]
         tr --> d2["dense search<br/>(EN)"]
         tr --> b["BM25<br/>(EN)"]
-        d1 & d2 & b --> rrf["RRF fusion<br/>20 per branch → top 5"]
-        rrf --> llm["LLM: answer in Turkish<br/>with [paper, p., §] citations"]
-        llm --> check["citation check<br/>(labels must be in the context)"]
+        d1 & d2 & b --> rrf["RRF fusion<br/>20 per branch → top 10"]
+        rrf --> llm["LLM: answer in Turkish from the top 5<br/>with [paper, p., §] citations"]
+        llm --> refused{"refused on<br/>the 1st try?"}
+        refused -- "yes: once more<br/>with the top 10" --> llm
+        refused -- no --> check["citation check<br/>(labels must be in the context)"]
     end
     qdrant -.-> d1 & d2
     bm25 -.-> b
@@ -41,6 +43,10 @@ flowchart LR
   English translation, BM25 with the translation; ranks fused with Reciprocal Rank Fusion
   (no score normalization needed). BM25 needs the translation (Turkish words do not match
   English text); the Turkish dense branch keeps working when the translation is wrong.
+- **Answer flow as a LangGraph graph** ([`app/graph.py`](app/graph.py)): the model answers
+  from the top 5 chunks; if it refuses, it gets one more try with the top 10. The branch is
+  a deterministic check of the answer, not an LLM decision, and runs at most once. Extra
+  context goes only to questions that need it, so the others stay exactly as before.
 - **Chunking** keeps tables whole or split by rows with their header, figure captions as
   their own chunks, and every chunk under "paper title > section".
 - **Two-layer evaluation:** a fast retrieval eval without an LLM (in CI, with a quality
@@ -72,9 +78,10 @@ recall asks whether the sentence or table row the answer needs actually reaches 
 Until 2026-12-02 only the 25 LLM-drafted questions had evidence quotes (default: 0.707);
 the 16 hand-checked ones got them too, and they are harder at chunk level ([D51](docs/DECISIONS.md)).
 
-**Answers** (Qwen3 4B Instruct, 5 chunks of context; judge: Gemma 3 12B, local):
+**Answers** (Qwen3 4B Instruct, one answer from 5 chunks, i.e. the chain without the retry
+below; judge: Gemma 3 12B, local):
 
-| | Dense TR + BM25 EN | **Default** |
+| | Dense TR + BM25 EN | **Default retriever** |
 |---|---|---|
 | Refuses when the answer is not in the papers | 8/8 | 8/8 |
 | Correct (RAGAS answer accuracy ≥ 0.5 vs. the expected answer) | 26/41 | **29/41** |
@@ -119,6 +126,36 @@ Of the 12 wrong answers, 7 were retrieval misses (correct once the evidence was 
 more than a 3.5× larger model. Most remaining model errors are needless refusals ("not in the
 documents" with the evidence in context). Single run, one judge.
 
+**One more try on refusal (LangGraph, default)** — same retrieval, prompt and model; only
+refused questions get a second answer with 10 chunks (`ANSWER_FLOW=graph`; [D56](docs/DECISIONS.md)):
+
+| Qwen3 4B Instruct | One answer, 5 chunks (chain) | **Retry on refusal (graph)** |
+|---|---|---|
+| Correct (answer accuracy ≥ 0.5) | 29/41 | **32/41** |
+| Figures / tables | 4/8 · 3/10 | **6/8 · 4/10** |
+| Refuses when the answer is not in the papers | 8/8 | 8/8 |
+| Answers citing a label that was not in the context | 0 | 0 |
+| Questions that got a second try | — | 19/49 |
+| Latency per question, median / p95 | 9.9 / 22.4 s | 12.0 / 29.8 s |
+
+No question was lost: the 30 answered on the first try are the same as the chain's. Of the
+3 gains, 2 are clearly right on reading and 1 is borderline (a garbled number); one more
+second-try answer is wrong and counted as such. All 8 unanswerable questions went to the
+second try and were still refused. Single run, one judge.
+
+**Measured and dropped** (each idea was tested before it was kept):
+
+| Idea | Result | |
+|---|---|---|
+| 8 chunks for every question | 30/41 vs 29/41 (within noise), 2 invented labels, +15% latency | [D52](docs/DECISIONS.md) |
+| Cross-encoder reranker, re-measured on 41 questions | evidence recall@5 0.593 → 0.589 / 0.598 | [D52](docs/DECISIONS.md) |
+| Prompt allowing arithmetic, narrower refusal rule | 29/41 → 29/41, 1 invented label | [D53](docs/DECISIONS.md) |
+| More weight for BM25 in RRF (×1.5, ×2, ×3) | evidence recall@5 0.593 → 0.520 / 0.520 / 0.480 | [D54](docs/DECISIONS.md) |
+| Per-paper search for comparisons, with a perfect (oracle) router | evidence recall@5 0.417 → 0.375; LLM-written sub-queries 0.292 | [D55](docs/DECISIONS.md) |
+
+The last row is why the graph has no router: its upper bound, measured before building it,
+was below the baseline.
+
 **Findings**
 - **Query translation is what makes BM25 work** on Turkish questions over English papers
   (MRR 0.485 → 0.646 in an early 20-question run, [D32](docs/DECISIONS.md)).
@@ -134,6 +171,9 @@ documents" with the evidence in context). Single run, one judge.
   recall@5 (on the 25 questions that then had evidence quotes) fell from 0.707 to 0.493, mostly because the translator no longer recognized the
   names. Restoring their usual spelling from a corpus-derived vocabulary (truecasing) brings it
   back to 0.707 ([D47](docs/DECISIONS.md); `uv run python -m eval.robustness`).
+- **The 4B model's limit is wording, not instructions:** questions that name things
+  differently from the paper ("the smallest model" for `mE5small`) are refused even with the
+  table in context; a clearer prompt did not help, the 14B model answers them ([D53](docs/DECISIONS.md)).
 - **Main remaining weakness:** reading tables with a 4B model, even when the right rows are
   in the context; a 14B model fixes most of it (tables 3/10 → 8/10) but does not fit this
   laptop well ([D38](docs/DECISIONS.md), [D48](docs/DECISIONS.md)).
@@ -146,7 +186,7 @@ documents" with the evidence in context). Single run, one judge.
 | Area | Tools |
 |---|---|
 | Language / API | Python 3.12, FastAPI, Pydantic |
-| LLM orchestration | LangChain, LangGraph (agentic flow, planned) |
+| LLM orchestration | LangChain (chains, retrievers), LangGraph (answer flow with a retry on refusal) |
 | LLM serving | Any OpenAI-compatible API: Ollama (local), vLLM (GPU), commercial APIs (optional) |
 | Retrieval | Qdrant, BM25, Hugging Face `sentence-transformers` (embeddings, reranker) |
 | Evaluation | RAGAS + custom Recall@k / MRR |
@@ -205,8 +245,12 @@ uv run uvicorn app.api:app --port 8000   # Qdrant and the LLM server must be run
 ```
 
 - `POST /ask` with `{"question": "..."}` returns the answer, its kind (answer / partial /
-  refusal), the English query, the cited sources (label, paper, pages, section, text) and
-  any cited label that was not in the context.
+  refusal), the English query, the cited sources (label, paper, pages, section, text), any
+  cited label that was not in the context, and `attempts` (2 when the answer came from the
+  second try with more chunks).
+
+The answer flow is set by `ANSWER_FLOW`: `graph` (default, one more try on refusal) or
+`chain` (one answer). The same setting drives the CLI and the answer eval.
 - `GET /health` checks the vector index (`{"status": "ok", "chunks": 1734}`).
 - Interactive documentation: http://localhost:8000/docs
 
@@ -334,7 +378,7 @@ uv run ruff check . && uv run ruff format --check .  # lint + format check
 ## Project layout
 
 ```
-app/        # retrieval (dense, BM25, fusion, reranker), translation, answer chain, API, MCP server, tracing
+app/        # retrieval (dense, BM25, fusion, reranker), translation, answer chain and graph, API, MCP server, tracing
 ingest/     # data pipeline: download, parse (Docling), chunk, index (Qdrant)
 eval/       # eval set, metrics, fast / answer / full (RAGAS) evals, evidence checks
 ui/         # Streamlit page (a client of the API)

@@ -1,5 +1,6 @@
 """Tests for the answer chain. A fake LLM and a fake retriever: no Ollama, no Qdrant."""
 
+import pytest
 from langchain_core.documents import Document
 from langchain_core.language_models import FakeListChatModel
 from langchain_core.runnables import RunnableLambda
@@ -7,6 +8,7 @@ from langchain_core.runnables import RunnableLambda
 from app.ask import (
     NOT_FOUND,
     PROMPT,
+    PROMPTS,
     answer_kind,
     build_chain,
     check_citations,
@@ -38,11 +40,17 @@ def test_context_uses_original_text_under_its_label():
     assert context == "[ragas, s.3, §3]\nAğırlıklar ışığında."
 
 
-def test_prompt_contains_context_question_and_refusal_sentence():
-    messages = PROMPT.invoke({"context": "[ragas, s.3, §3]\nX", "question": "Soru?"}).messages
+@pytest.mark.parametrize("version", sorted(PROMPTS))
+def test_prompt_contains_context_question_and_refusal_sentence(version):
+    inputs = {"context": "[ragas, s.3, §3]\nX", "question": "Soru?"}
+    messages = PROMPTS[version].invoke(inputs).messages
     assert NOT_FOUND in messages[0].content
     assert "[ragas, s.3, §3]\nX" in messages[0].content
     assert messages[1].content == "Soru?"
+
+
+def test_default_prompt_is_v1():
+    assert PROMPT is PROMPTS["v1"]
 
 
 def test_extract_citations_splits_combined_brackets():

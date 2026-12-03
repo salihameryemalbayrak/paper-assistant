@@ -62,3 +62,21 @@ def test_context_k_default_override_and_bounds(monkeypatch):
     monkeypatch.setenv("CONTEXT_K", "0")  # no context at all would make every answer a refusal
     with pytest.raises(ValidationError):
         Settings(_env_file=None, llm_base_url="x", llm_model="y")
+
+
+def test_prompt_version_default_override_and_unknown(monkeypatch):
+    assert Settings(_env_file=None, llm_base_url="x", llm_model="y").prompt_version == "v1"
+    monkeypatch.setenv("PROMPT_VERSION", "v2")
+    assert Settings(_env_file=None, llm_base_url="x", llm_model="y").prompt_version == "v2"
+    monkeypatch.setenv("PROMPT_VERSION", "v9")  # a typo must not silently fall back
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, llm_base_url="x", llm_model="y")
+
+
+def test_answer_flow_default_is_the_measured_graph(monkeypatch):
+    assert Settings(_env_file=None, llm_base_url="x", llm_model="y").answer_flow == "graph"
+    monkeypatch.setenv("ANSWER_FLOW", "chain")
+    assert Settings(_env_file=None, llm_base_url="x", llm_model="y").answer_flow == "chain"
+    monkeypatch.setenv("ANSWER_FLOW", "agent")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, llm_base_url="x", llm_model="y")

@@ -15,7 +15,8 @@ The question is translated once (app.translate); each branch then takes its lang
 - bm25:  keyword scores in memory (exact terms: "PopQA", "Recall@100", "Figure 1")
 - fusion: Reciprocal Rank Fusion. Each chunk gets sum(weight / (RRF_C + rank)) over the
   lists it appears in; rank-based, so BM25 scores (e.g. 12.7) and cosine similarities
-  (e.g. 0.83) never have to be put on the same scale.
+  (e.g. 0.83) never have to be put on the same scale. Dense branches weigh 1, BM25
+  branches bm25_weight (BM25_WEIGHT, D54); only the ratio matters for the ranking.
 """
 
 from collections.abc import Mapping
@@ -64,8 +65,14 @@ def uses_dense(name: str) -> bool:
     return any(engine == "dense" for _, engine in BRANCHES[name])
 
 
-def compose(name: str, engines: Mapping[str, Runnable], k: int) -> Runnable[Query, list[Document]]:
-    """Wire the branches of a variant to the given engines (str -> list[Document])."""
+def compose(
+    name: str, engines: Mapping[str, Runnable], k: int, bm25_weight: float = 1.0
+) -> Runnable[Query, list[Document]]:
+    """Wire the branches of a variant to the given engines (str -> list[Document]).
+
+    bm25_weight: RRF weight of each BM25 branch; dense branches weigh 1. In hybrid_en,
+    1 gives dense 2 of 3 votes; 2 makes BM25 count as much as both dense branches.
+    """
     branches = [
         RunnableLambda(itemgetter(lang)) | engines[engine] for lang, engine in BRANCHES[name]
     ]
@@ -76,7 +83,7 @@ def compose(name: str, engines: Mapping[str, Runnable], k: int) -> Runnable[Quer
     # unchanged (langchain-classic 1.1.0, rank_fusion); tests/test_retrieval.py pins this.
     ensemble = EnsembleRetriever(
         retrievers=branches,
-        weights=[1 / len(branches)] * len(branches),
+        weights=[bm25_weight if engine == "bm25" else 1.0 for _, engine in BRANCHES[name]],
         c=RRF_C,
         id_key="chunk_id",  # the same chunk from several lists counts once, scores added
     )
@@ -97,6 +104,7 @@ def build_retriever(
     reranker: str = "",
     candidates: int = 20,
     depth: int = 20,
+    bm25_weight: float = 1.0,
 ) -> Runnable[Query, list[Document]]:
     """k documents from variant `name`; with a reranker: `candidates` reranked down to k.
 
@@ -109,7 +117,9 @@ def build_retriever(
     if reranker:
         if reranker not in RERANKERS:
             raise ValueError(f"unknown reranker {reranker!r}; choose from {tuple(RERANKERS)}")
-        base = build_retriever(name, candidates, model, depth=max(depth, candidates))
+        base = build_retriever(
+            name, candidates, model, depth=max(depth, candidates), bm25_weight=bm25_weight
+        )
         return with_reranker(base, get_cross_encoder(reranker), RERANKERS[reranker][1], k)
     depth = max(depth, k)
     engines: dict[str, Runnable] = {}  # each engine built once, shared by its branches
@@ -117,4 +127,4 @@ def build_retriever(
         engines["dense"] = get_vectorstore(model).as_retriever(search_kwargs={"k": depth})
     if any(engine == "bm25" for _, engine in BRANCHES[name]):
         engines["bm25"] = load_bm25_retriever(k=depth)
-    return compose(name, engines, k)
+    return compose(name, engines, k, bm25_weight)

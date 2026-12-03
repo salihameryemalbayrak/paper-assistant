@@ -5,6 +5,7 @@ every component reads its settings from here.
 """
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -38,9 +39,16 @@ class Settings(BaseSettings):
     rerank_candidates: int = 20
     # Results per branch before fusion (app/retrieval.py); the fused list is cut to k.
     retrieval_depth: int = 20
+    # RRF weight of the BM25 branch; dense branches weigh 1 (app/retrieval.py, D54).
+    bm25_weight: float = Field(1.0, gt=0)
     # Chunks given to the answering LLM (the k above). More chunks: more evidence reaches
     # the model, but a longer, noisier prompt (D52).
     context_k: int = Field(5, ge=1, le=20)
+    # Answer prompt version (app/ask.py, PROMPTS); compared in the answer eval (D53).
+    prompt_version: Literal["v1", "v2"] = "v1"
+    # graph: app.graph, a refusal gets one more try with more chunks (D56, measured
+    # 32/41 vs 29/41); chain: app.ask, one answer from context_k chunks.
+    answer_flow: Literal["graph", "chain"] = "graph"
 
     # Judge LLM for the full eval (eval/full.py, RAGAS). Any OpenAI-compatible server;
     # kept fixed across runs and written into every result (CLAUDE.md). Empty base URL:

@@ -24,8 +24,6 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.ask import (
     answer_kind,
-    build_chain,
-    build_components,
     check_citations,
     citation_label,
 )
@@ -63,16 +61,17 @@ class AskResponse(BaseModel):
     query_en: str | None  # the English translation, if the retriever uses one
     sources: list[Source]
     invented_citations: list[str]  # cited labels that were not in the context
+    attempts: int  # 2: refused first, answered again with more chunks (app.graph, D56)
     seconds: float
     llm: str
-    retriever: str
+    retriever: str  # with the answer flow, e.g. "hybrid_en, graph"
 
 
 @dataclass
 class Engine:
     """What the API needs; tests pass a fake one (fake LLM and retriever)."""
 
-    chain: Runnable  # question -> {"question", "query", "docs", "answer"}
+    chain: Runnable  # question -> {"question", "query", "docs", "answer"[, "attempts"]}
     llm: str
     retriever: str
     health: Callable[[], dict[str, Any]]
@@ -91,24 +90,23 @@ def pdf_url(arxiv_ids: dict[str, str], paper: str, page: int) -> str | None:
 def build_engine() -> Engine:
     """The real chain, configured from app.config (same as `python -m app.ask`)."""
     from app.config import get_settings
-    from app.llm import get_chat_model
+    from app.graph import build_answerer
     from app.tracing import get_callbacks
-    from app.truecase import load_vocabulary
     from app.vectorstore import get_vectorstore
     from ingest.download import SOURCES_FILE, parse_sources
 
     s = get_settings()
-    llm = get_chat_model(s)
-    retriever, translator = build_components(s)
 
     def health() -> dict[str, Any]:
         store = get_vectorstore()
         return {"chunks": store.client.get_collection(store.collection_name).points_count}
 
     return Engine(
-        chain=build_chain(retriever, llm, translator, load_vocabulary()),
+        chain=build_answerer(s),
         llm=s.llm_model,
-        retriever=s.retriever + (f" + rerank {s.reranker}" if s.reranker else ""),
+        retriever=s.retriever
+        + (f" + rerank {s.reranker}" if s.reranker else "")
+        + f", {s.answer_flow}",
         health=health,
         callbacks=get_callbacks(s),
         arxiv_ids={
@@ -169,6 +167,7 @@ def create_app(engine_factory: Callable[[], Engine] = build_engine) -> FastAPI:
                 for d in out["docs"]
             ],
             invented_citations=check_citations(answer, out["docs"]),
+            attempts=out.get("attempts", 1),
             seconds=round(seconds, 2),
             llm=engine.llm,
             retriever=engine.retriever,

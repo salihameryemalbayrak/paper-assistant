@@ -51,6 +51,8 @@ elif result := st.session_state.get("result"):
                 st.markdown(f"[PDF'i s.{source['pages'][0]} sayfasında aç]({source['url']})")
             st.text(source["text"])
 
+    if result.get("attempts", 1) > 1:
+        st.caption("İlk denemede bulunamadı; daha fazla kaynakla yeniden denendi.")
     details = f"{result['seconds']} sn · {result['llm']} · {result['retriever']}"
     if result["query_en"]:
         details += f" · arama sorgusu (EN): {result['query_en']}"

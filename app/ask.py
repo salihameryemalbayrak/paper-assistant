@@ -48,9 +48,36 @@ original language.
 Context:
 {context}"""
 
-PROMPT = ChatPromptTemplate.from_messages(
-    [("system", SYSTEM_PROMPT), ("human", "{question}")]
-).partial(not_found=NOT_FOUND)
+# v2 (D53): the small model read rules 1 and 3 above as "refuse unless the answer is
+# written out": it refused differences and ratios of numbers that were in the context
+# (q25, q32, q45) and comparisons spread over two passages (q15). v2 allows deriving the
+# answer from the context and narrows the refusal to missing facts.
+SYSTEM_PROMPT_V2 = """You answer questions about research papers using ONLY the context below.
+
+Rules:
+1. Base every statement on the context. Do not add outside knowledge.
+2. You may combine facts from several passages and compute simple results (differences, \
+ratios) from numbers in the context. Show the numbers you used.
+3. Tables are written in Markdown: read a value by its row and its column header.
+4. After every claim, cite its source: copy the label in square brackets exactly as it \
+appears above the passage, for example [ragas, s.3, §3].
+5. If the facts needed for the answer are not in the context, reply with exactly this \
+sentence and nothing else: {not_found}
+Facts you can derive by rule 2 count as being in the context.
+6. Write the answer in Turkish. Keep direct quotes, technical terms and names in their \
+original language.
+7. Be concise.
+
+Context:
+{context}"""
+
+PROMPTS = {
+    version: ChatPromptTemplate.from_messages(
+        [("system", system), ("human", "{question}")]
+    ).partial(not_found=NOT_FOUND)
+    for version, system in {"v1": SYSTEM_PROMPT, "v2": SYSTEM_PROMPT_V2}.items()
+}
+PROMPT = PROMPTS["v1"]
 
 # "3.2 Training" -> "3.2", "A Appendix" -> "A"
 _SECTION_NUMBER = re.compile(r"^((?:\d+|[A-Z])(?:\.\d+)*)\.?\s")
@@ -137,13 +164,23 @@ def build_chain(
     llm: BaseChatModel,
     translator: Runnable[str, str] | None = None,
     vocab: dict[str, str] | None = None,
+    prompt_version: str = "v1",
 ) -> Runnable:
-    """question -> {"question", "query", "docs", "answer"}."""
+    """question -> {"question", "query", "docs", "answer"}.
+
+    prompt_version: a key of PROMPTS (PROMPT_VERSION in app.config).
+    """
+    answer = build_generate(llm, prompt_version)
+    return build_search_chain(retriever, translator, vocab).assign(answer=answer)
+
+
+def build_generate(llm: BaseChatModel, prompt_version: str = "v1") -> Runnable:
+    """{"question", "docs"} -> answer text. Shared by the chain above and app.graph."""
     to_prompt_inputs = RunnableLambda(
         lambda x: {"context": format_docs(x["docs"]), "question": x["question"]}
     ).with_config(run_name="format_context")
-    answer = (to_prompt_inputs | PROMPT | llm | StrOutputParser()).with_config(run_name="generate")
-    return build_search_chain(retriever, translator, vocab).assign(answer=answer)
+    chain = to_prompt_inputs | PROMPTS[prompt_version] | llm | StrOutputParser()
+    return chain.with_config(run_name="generate")
 
 
 def build_components(settings: Any, k: int | None = None) -> tuple[Runnable, Runnable | None]:
@@ -160,7 +197,7 @@ def build_components(settings: Any, k: int | None = None) -> tuple[Runnable, Run
     s = settings
     retriever = build_retriever(
         s.retriever, k or s.context_k, reranker=s.reranker, candidates=s.rerank_candidates,
-        depth=s.retrieval_depth,
+        depth=s.retrieval_depth, bm25_weight=s.bm25_weight,
     )  # fmt: skip
     translator = (
         build_translator(get_chat_model(s, s.translate_model or None))
@@ -172,17 +209,15 @@ def build_components(settings: Any, k: int | None = None) -> tuple[Runnable, Run
 
 def main() -> None:
     from app.config import get_settings
-    from app.llm import get_chat_model
+    from app.graph import build_answerer
     from app.tracing import flush, get_callbacks, trace_config
-    from app.truecase import load_vocabulary
 
     question = " ".join(sys.argv[1:]).strip()
     if not question:
         sys.exit('usage: uv run python -m app.ask "soru"')
 
     settings = get_settings()
-    retriever, translator = build_components(settings)
-    chain = build_chain(retriever, get_chat_model(settings), translator, load_vocabulary())
+    chain = build_answerer(settings)  # ANSWER_FLOW: graph (default) or chain
 
     callbacks = get_callbacks(settings)
     config = trace_config(callbacks, name="ask", tags=[settings.retriever, settings.llm_model])
@@ -194,13 +229,15 @@ def main() -> None:
     if "en" in result["query"]:
         print(f"[EN query: {result['query']['en']}]\n")
     print(result["answer"].strip())
-    print("\nKaynaklar (bağlama verilen chunk'lar):")
+    tries = " (ret sonrası ek bağlamla 2. deneme)" if result.get("attempts", 1) > 1 else ""
+    print(f"\nKaynaklar (bağlama verilen chunk'lar){tries}:")
     for doc in result["docs"]:
         print(f"  {citation_label(doc.metadata)} {doc.metadata['chunk_id']}")
     if unknown := check_citations(result["answer"], result["docs"]):
         print(f"\nUYARI: bağlamda olmayan kaynak etiketi: {unknown}")
     rerank = f" + rerank {settings.reranker}" if settings.reranker else ""
-    models = f"{settings.llm_model} | {settings.retriever}{rerank} | {settings.embedding_model}"
+    models = f"{settings.llm_model} | {settings.retriever}{rerank} | {settings.answer_flow}"
+    models += f" | {settings.embedding_model}"
     traced = " | trace: Langfuse" if callbacks else ""
     print(f"\n[{models} | {elapsed:.1f} sn{traced}]")
 

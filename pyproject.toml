@@ -13,6 +13,7 @@ dependencies = [
     "langchain-qdrant>=1.2.0",
     "langchain-text-splitters>=1.2.0",
     "langfuse>=5.2.0",
+    "langgraph>=1.2.24",
     "mcp[cli]>=2.3.0",
     "pydantic-settings",
     "rank-bm25>=0.2.2",
