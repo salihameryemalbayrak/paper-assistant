@@ -2,10 +2,10 @@
 
 ## Amaç
 Açık erişimli bilgisayar/yapay zekâ makaleleri üzerinde Türkçe soru-cevap yapan, cevabı **kaynak sayfa ve bölümle birlikte** gösteren bir asistan.
-Bu, yeni mezun bir mühendisin CV'sine ekleyeceği bir portföy projesi. Hedef üç şey:
+Bu bir öğrenme ve gösterim projesi. Hedef üç şey:
 - çalışan bir sistem,
 - ölçülmüş sonuçlar,
-- iş ilanlarında sık geçen **yaygın teknolojiler** ile kurulmuş, mülakatta derinlemesine anlatılabilir bir mimari.
+- **yaygın teknolojiler** ile kurulmuş, derinlemesine anlatılabilir bir mimari.
 
 Aşama aşama yol haritası: `PLAN.md`.
 
@@ -113,10 +113,10 @@ Kod yalnızca OpenAI uyumlu bir API'ye konuşur. Model sunucusu ortam değişken
 - **Karşılaştırma matrisi:** küçük yerel model, daha büyük açık model ve ticari API (isteğe bağlı, bkz. Maliyet kuralı); doğruluk, gecikme ve maliyet açısından karşılaştırılır.
 
 ## Çalışma kuralları (öğrenme odaklı)
-Kodun tamamını sen yazarsın. Ben kodu okuyup anlayacağım, sorular soracağım ve gerekirse müdahale edeceğim. Amaç yetkinlik kazanmak ve projeyi mülakatta anlatabilmek, bu yüzden:
+Kodun tamamını sen yazarsın. Ben kodu okuyup anlayacağım, sorular soracağım ve gerekirse müdahale edeceğim. Amaç yetkinlik kazanmak ve projeyi derinlemesine anlatabilmek, bu yüzden:
 - Her aşamada ne yaptığını ve neden öyle yaptığını açıkla (özellikle chunking, hibrit arama, reranking, eval metrikleri, LangGraph akışı). Açıklamalar yeterince detaylı olsun; LangChain/LangGraph'ı daha önce kullanmadım.
 - Hazır bir LangChain bileşeni kullandığında (ör. hibrit retriever, reranker sarmalayıcı) içeride ne yaptığını da açıkla (ör. RRF formülü, cross-encoder mantığı). "Kütüphane yapıyor" cevabı yetmez.
-- Önemli tasarım tercihlerinde alternatifleri ve gerekçeyi kısaca belirt ve `docs/DECISIONS.md` dosyasına "neden bu seçim" notu olarak ekle. Bu dosya benim mülakat notum olacak.
+- Önemli tasarım tercihlerinde alternatifleri ve gerekçeyi kısaca belirt ve `docs/DECISIONS.md` dosyasına "neden bu seçim" notu olarak ekle. Bu dosya benim çalışma notum olacak.
 - Hata çıktığında düzeltmeden önce nedenini anlat.
 - Her aşama sonunda beni 2–3 kısa soruyla yokla (akış nasıl çalışıyor, bir parametre değişirse ne olur). Cevaplarım yanlışsa düzelt.
 - Ben "bunu açıkla" veya "bunu ben yazayım" dersem o bölümde buna uy.

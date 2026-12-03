@@ -13,7 +13,8 @@ The focus is on retrieval and evaluation rather than model size: a small local m
 measured evaluation set. Every number below comes from a real run: result files in
 [`docs/benchmarks/`](docs/benchmarks/), except one-off diagnostic probes, whose numbers are
 recorded in [`docs/DECISIONS.md`](docs/DECISIONS.md) (in Turkish) with the reasoning
-behind each choice.
+behind each choice. An English summary of the design decisions is in
+[`docs/DESIGN.md`](docs/DESIGN.md).
 
 ![Web UI: a Turkish question answered with a cited source; each source opens the chunk given to the model and the PDF at that page](docs/images/ui.png)
 
@@ -398,7 +399,7 @@ eval/       # eval set, metrics, fast / answer / full (RAGAS) evals, evidence ch
 ui/         # Streamlit page (a client of the API)
 infra/      # Dockerfile, docker-compose (Qdrant, API, UI; dev/gpu profiles; Langfuse)
 data/       # SOURCES.md with attribution; PDFs, chunks and indexes stay local
-docs/       # DECISIONS.md (design decisions, in Turkish), benchmarks/, images/
+docs/       # DESIGN.md (design summary), DECISIONS.md (full decision log, in Turkish), benchmarks/, images/
 tests/      # pytest suite (runs in CI with fakes: no LLM, no Qdrant)
 .github/    # CI: lint + tests, fast eval with a quality gate, Docker builds (amd64)
 ```

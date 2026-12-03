@@ -13,6 +13,7 @@ Instruct, dizüstü bilgisayarda Ollama ile), hibrit arama, sorgu çevirisi ve �
 değerlendirme seti. Aşağıdaki her sayı gerçek bir çalıştırmadan geliyor: sonuç dosyaları
 [`docs/benchmarks/`](docs/benchmarks/) altında. Tek seferlik teşhis denemelerinin sayıları
 ise her seçimin gerekçesiyle birlikte [`docs/DECISIONS.md`](docs/DECISIONS.md) dosyasında.
+Tasarım kararlarının İngilizce özeti: [`docs/DESIGN.md`](docs/DESIGN.md).
 
 ![Web arayüzü: kaynaklı cevaplanmış bir Türkçe soru; her kaynak, modele verilen metin parçasını ve PDF'i ilgili sayfada açıyor](docs/images/ui.png)
 
@@ -413,7 +414,7 @@ eval/       # eval set, metrics, fast / answer / full (RAGAS) evals, evidence ch
 ui/         # Streamlit page (a client of the API)
 infra/      # Dockerfile, docker-compose (Qdrant, API, UI; dev/gpu profiles; Langfuse)
 data/       # SOURCES.md with attribution; PDFs, chunks and indexes stay local
-docs/       # DECISIONS.md (design decisions, in Turkish), benchmarks/, images/
+docs/       # DESIGN.md (design summary), DECISIONS.md (full decision log, in Turkish), benchmarks/, images/
 tests/      # pytest suite (runs in CI with fakes: no LLM, no Qdrant)
 .github/    # CI: lint + tests, fast eval with a quality gate, Docker builds (amd64)
 ```

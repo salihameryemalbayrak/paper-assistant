@@ -1,10 +1,10 @@
-# Tasarım kararları (mülakat notları)
+# Tasarım kararları
 
 Her karar için:
 - **Karar:** ne seçtik
 - **Alternatifler:** neleri düşündük
 - **Neden:** neden bu seçim
-- **Mülakatta:** tek cümlelik cevap
+- **Özet:** tek cümlelik özet
 
 Ölçüme dayanan kararlarda sayı, donanım ve model adı birlikte yazılır.
 
@@ -18,11 +18,11 @@ Her karar için:
   - **LlamaIndex:** RAG'e odaklı, indeksleme hattının çoğunu hazır veriyor.
   - **Çerçevesiz:** `openai` SDK + kendi kodum.
 - **Neden:**
-  - LangChain ve LangGraph iş ilanlarında en sık geçen LLM araçları.
+  - LangChain ve LangGraph en yaygın kullanılan LLM çerçeveleri.
   - LangGraph agentic akış için standart hale geldi ve LangChain ile doğal çalışıyor.
   - LlamaIndex aynı işi yapıyor; ikisini birden kullanmak "neden ikisi?" sorusunu doğurur.
-  - Çerçevesiz yazmak daha öğretici olurdu ama CV'de bu anahtar kelime eksik kalırdı. Bu eksiği kapatmak için kural şu: hazır bir bileşen kullandığımızda (ör. RRF yapan retriever) içeride ne yaptığını da açıklıyoruz.
-- **Mülakatta:** "LangChain'i ekosistemi ve LangGraph ile uyumu için seçtim; ama hazır bileşenlerin içini de biliyorum, örneğin hibrit aramada RRF'yi elle doğruladım."
+  - Çerçevesiz yazmak daha öğretici olurdu ama yaygın bir çerçeveyle deneyim eksik kalırdı. Öğretici yanı korumak için kural şu: hazır bir bileşen kullandığımızda (ör. RRF yapan retriever) içeride ne yaptığını da açıklıyoruz.
+- **Özet:** "LangChain'i ekosistemi ve LangGraph ile uyumu için seçtim; ama hazır bileşenlerin içini de biliyorum, örneğin hibrit aramada RRF'yi elle doğruladım."
 
 ### D2. Model sunucusu: OpenAI uyumlu API soyutlaması
 - **Karar:** Kod yalnızca OpenAI API biçimini konuşur (`ChatOpenAI`). Adres, model ve anahtar ortam değişkenlerinden gelir (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`).
@@ -33,7 +33,7 @@ Her karar için:
   - Ollama, vLLM ve çoğu ticari sağlayıcı OpenAI uyumlu bir uç nokta (`/v1/chat/completions`) sunuyor.
   - Tek istemciyle Mac'te Ollama, GPU'da vLLM ve karşılaştırma için ticari API kullanılabiliyor; **kod değişmeden**, yalnızca `.env` değişerek.
   - Model karşılaştırması (Aşama 9) adil olur: aynı kod, sadece farklı model.
-- **Mülakatta:** "Model sunucusunu bir ortam değişkeni haline getirdim; aynı kod Ollama'da, vLLM'de ve ticari API'de çalışıyor, bu yüzden model karşılaştırması tek değişkenli bir deney."
+- **Özet:** "Model sunucusunu bir ortam değişkeni haline getirdim; aynı kod Ollama'da, vLLM'de ve ticari API'de çalışıyor, bu yüzden model karşılaştırması tek değişkenli bir deney."
 
 ### D3. Paket yönetimi: `uv` + `pyproject.toml` + `uv.lock`
 - **Karar:** Bağımlılıklar `pyproject.toml`'da, tam sürümler `uv.lock`'ta. Kurulum `uv sync` ile.
@@ -43,7 +43,7 @@ Her karar için:
   - `uv.lock` bağımlılıkların bağımlılıklarını da sabitliyor. Mac, Windows ve CI'da birebir aynı ortam kuruluyor.
   - `uv` çok hızlı ve Python sürümünü de kendisi yönetiyor.
   - Hızlı değişen LangChain gibi kütüphanelerde sürüm sabitlemek özellikle önemli.
-- **Mülakatta:** "Bağımlılıkları uv ile kilitledim; CI ve diğer makinelerde aynı ortam kuruluyor, 'bende çalışıyordu' sorunu olmuyor."
+- **Özet:** "Bağımlılıkları uv ile kilitledim; CI ve diğer makinelerde aynı ortam kuruluyor, 'bende çalışıyordu' sorunu olmuyor."
 
 ### D4. Python 3.12
 - **Karar:** `.python-version` = 3.12 (makinede 3.14 kurulu olmasına rağmen).
@@ -64,7 +64,7 @@ Her karar için:
 - **Neden:**
   - NFKC, makalelerde anlam taşıyan karakterleri de değiştirir (`x²` → `x2`). NFC yalnızca aynı harfin farklı kodlanışlarını birleştirir (`s` + çengel → `ş`).
   - Python'un `lower()` fonksiyonu dilden bağımsızdır: `"I".lower()` → `"i"` (Türkçede `"ı"` olmalı) ve `"İ".lower()` → `"i̇"` (iki karakter).
-- **Mülakatta:** "PDF'ten gelen metinde aynı harf farklı byte'larla gelebiliyor; bunu NFC ile birleştirdim. NFKC'yi formülleri bozduğu için kullanmadım."
+- **Özet:** "PDF'ten gelen metinde aynı harf farklı byte'larla gelebiliyor; bunu NFC ile birleştirdim. NFKC'yi formülleri bozduğu için kullanmadım."
 
 ### D7. Maliyet: varsayılan her şey ücretsiz
 - **Karar:** Proje hiçbir ücretli servis olmadan tamamlanabilir. Ticari API, kiralık GPU ve ücretli hakem model yalnızca isteğe bağlı.
@@ -88,7 +88,7 @@ Her karar için:
 - **Neden:**
   - "Açık erişim" ile "açık lisans" aynı şey değil. arXiv'in varsayılan lisansı (`nonexclusive-distrib`) yeniden dağıtıma izin vermiyor.
   - İnsan hatası olmasın diye lisans koddan doğrulanıyor.
-  - CC BY-SA ve CC BY-NC de dışarıda: SA, türev işin aynı lisansla paylaşılmasını; NC, ticari olmayan kullanımı şart koşuyor. CV projesinde bu belirsizliği istemedim.
+  - CC BY-SA ve CC BY-NC de dışarıda: SA, türev işin aynı lisansla paylaşılmasını; NC, ticari olmayan kullanımı şart koşuyor. Bu projede bu belirsizliği istemedim.
   - 18 adaydan 9'u CC BY 4.0 çıktı.
 
 ### D10. Sürüm sabitleme (arXiv `v2` gibi)
@@ -116,7 +116,7 @@ Her karar için:
 ### D14. Metrikler: Recall@k ve MRR (elle yazıldı)
 - **Recall@k:** Beklenen kaynakların kaçı ilk k sonuçta? Karşılaştırma sorularında iki kaynak var; biri bulunduysa 0,5.
 - **MRR:** İlk doğru sonucun sırasının tersi (1., 1/2, 1/3 …), soruların ortalaması. Recall "buldu mu?" diye sorar, MRR "ne kadar yukarıda buldu?" diye. LLM'e yalnızca ilk birkaç sonuç gittiği için sıra önemli.
-- **Neden kütüphane yok:** Metriklerin tanımını tam olarak bilmek ve mülakatta formülünü anlatabilmek için.
+- **Neden kütüphane yok:** Metriklerin tanımını tam olarak bilmek ve formülünü açıkça gösterebilmek için.
 - "Dokümanda yok" soruları bu metriklere girmiyor (bulunacak sayfa yok); Aşama 7'de "doğru reddetme oranı" ile ölçülecek.
 
 ### D15. Soru türleri ve tuzak sorular
@@ -149,7 +149,7 @@ Her karar için:
   - PyMuPDF'te başlıklar PDF'in yer imlerinden geliyor; yer imi olmayan Ragas'ta 0 başlık çıktı. Docling başlıkları sayfa düzeninden tanıyor.
   - Docling'in yavaşlığı tek seferlik bir maliyet (ingest bir kez yapılıyor).
 - **Bedel:** PyTorch ile ~1 GB kurulum ve model önbelleği.
-- **Mülakatta:** "İki ayrıştırıcıyı eval setimin dayandığı tablo satırları üzerinde ölçtüm. PyMuPDF dört tablonun hiçbirini doğru çıkaramadı, ondalık noktaları kaybetti. Docling 6 kat yavaş ama dördünü de doğru çıkardı. Ingest tek seferlik olduğu için doğruluğu seçtim."
+- **Özet:** "İki ayrıştırıcıyı eval setimin dayandığı tablo satırları üzerinde ölçtüm. PyMuPDF dört tablonun hiçbirini doğru çıkaramadı, ondalık noktaları kaybetti. Docling 6 kat yavaş ama dördünü de doğru çıkardı. Ingest tek seferlik olduğu için doğruluğu seçtim."
 - **Ölçüm sırasında yakalanan hata:** İlk çalıştırmada Docling'in q08'i de kaçırdığı görünüyordu. Hata benim kontrol kuralımdaydı ("13B" tek başına bir hücre olmalı sanıyordu; hücre "Our SELF-RAG 13B" idi). Ölçüm kodunu da test etmek gerekiyor.
 
 ### D17. Ingest'i iki adıma ayırmak: parse ve chunk
@@ -435,7 +435,7 @@ Her karar için:
     - q11 (ikisinde de): Kaynak bağlamda, ama reranker'ın öne çıkardığı "retrieval nasıl çalışır" chunk'ları modeli yanılttı. Model "retrieval yapmıyor" yerine arama sürecini anlattı.
     - q10 (minilm): Yanlış sayı (%87,0 yerine %64,4); bağlama giren başka bir tablo satırından.
   - **Gecikme:** minilm +1,6 sn, bge +4,1 sn. Bunun 0,14 ve 2,7 sn'si reranking'in kendisi. Kalan ~1,4 sn'nin nedeni ölçülmedi; bağlamlar ~%10 uzadı (ortanca 4168 → ~4570 karakter), reranker ile Ollama aynı GPU belleğini paylaşıyor olabilir.
-- **Neden arama iyileşti ama cevaplar iyileşmedi (mülakat notu):**
+- **Neden arama iyileşti ama cevaplar iyileşmedi:**
   1. LLM'e 5 chunk gidiyor; R@5 neredeyse hiç değişmedi (minilm 0,781 → 0,781). Reranker ilk 5'in **içindeki sırayı** değiştirdi; LLM için sıra pek önemli değil.
   2. Ölçüt sayfa düzeyinde (D28): Aynı sayfanın yanlış chunk'ı da isabet sayılıyor. Reranker'ın "konuyla ilgili ama cevabı içermeyen" chunk'ları öne çıkarması Recall'da görünmüyor, cevapta görünüyor (q11).
   3. 4B model dikkat dağıtıcı chunk'lara karşı hassas: Bağlamdaki her chunk "alakalı görünür" hâle gelince yanlış olanı seçebiliyor.
@@ -686,7 +686,7 @@ Her karar için:
     - q33: Model yanlış satırı okudu (BM25 yerine SBERT), ama yazdığı sayılar bağlamda var: "sadık ama yanlış".
     - q14, q26: Bağlamdaki doğru ama soruyu cevaplamayan bilgiler.
   - **Answer relevancy bu sette ayırt edici değil:** Tüm cevaplar 0,79–0,92 aralığında; yanlışlar da soruyla "ilgili".
-- **Sonuçlar (mülakat notu):**
+- **Sonuçlar:**
   1. **Faithfulness doğruluğu değil, sadakati ölçer.** "Bağlamda olmayan bir şey söyledi mi?" sorusunu cevaplar; "doğru soruyu doğru cevapladı mı?" sorusunu cevaplamaz. Uydurmayı yakalamak için iyi, yanlış okumayı ya da yanlış satır seçmeyi yakalamak için değil.
   2. **Hakem de hata yapar** (q22). Puanlar bir ölçüm aracıdır, gerçek değildir. Hakemin kendisi de örnekleme ile kontrol edilmeli.
   3. **Doğruluk için referans gerekir:** Beklenen cevaplar elimizde. RAGAS'ın referanslı ölçütleri (ör. answer correctness / factual correctness) ya da beklenen cevapla karşılaştıran bir hakem prompt'u bir sonraki adım olabilir; aynı hakemle ölçülmeli.
@@ -811,7 +811,7 @@ Her karar için:
 - **İyileştirme fırsatı (yapılmadı):** Vektörler chunk özeti + model adıyla önbelleğe alınırsa her koşuda 3,5 dk kazanılır (ör. Qdrant'ın diske yazan yerel modu + `actions/cache`). Şimdilik erken optimizasyon.
 
 ### D43. HTTP API: FastAPI, zincir başlangıçta bir kez kuruluyor
-- **Neden FastAPI:** İstek ve yanıt şemaları Pydantic ile tanımlanıyor; gelen JSON otomatik doğrulanıyor (boş soru → 422). `/docs` adresinde etkileşimli dokümantasyon kendiliğinden oluşuyor. İş ilanlarında en sık geçen Python API çatısı.
+- **Neden FastAPI:** İstek ve yanıt şemaları Pydantic ile tanımlanıyor; gelen JSON otomatik doğrulanıyor (boş soru → 422). `/docs` adresinde etkileşimli dokümantasyon kendiliğinden oluşuyor. Yaygın kullanılan bir Python API çatısı.
   - Alternatifler: Flask (şema doğrulama ve otomatik dokümantasyon yok, elle yazılır), Django (bir API için fazla ağır).
 - **Uç noktalar** (`app/api.py`):
   - `POST /ask`: cevap, türü (answer/partial/refusal), İngilizce sorgu, kaynaklar (etiket, makale, sayfalar, bölüm, chunk metni), uydurma etiketler, süre, modeller. `app.ask`'ın ekrana yazdığı her şey JSON olarak.
@@ -1059,7 +1059,7 @@ Her karar için:
   - Cevaptaki 10 sayısal/teknik iddianın hepsi etiketteki sayfanın chunk'ında bulundu (`data/chunks.jsonl` ile kontrol edildi; ör. 780 GB → 48 GB s.2, blok boyutu 64/256 s.5, sınırlama s.15).
   - Kusurlar: (1) Claude etikete bölüm adını da ekledi (`[qlora, s.2, §1 Introduction]`); bizim `check_citations` birebir eşleşme aradığı için bunu "uydurma" sayardı. (2) "Veritabanında başka makale bulunmadı" dedi; yanlış (18 makale var, yalnızca bu sorunun sonuçları QLoRA'dandı).
   - Gizlilik: soru ve dönen chunk'lar istemcinin model sağlayıcısına gider. Chunk'lar CC BY makalelerden.
-- **CV için dürüst ifade:** "Retrieval katmanını MCP sunucusu olarak dışa açtım; Claude Desktop bu aracı kullanarak kaynaklı cevap veriyor (elle doğrulandı); MCP Inspector ve otomatik testlerle test edildi." Buradaki cevap kalitesi Claude'un. README'deki ölçülmüş sonuçlar (qwen3:4b) ile karıştırılmaz; Claude Desktop ile ölçüm yapılmadı.
+- **Dürüst özet:** "Retrieval katmanını MCP sunucusu olarak dışa açtım; Claude Desktop bu aracı kullanarak kaynaklı cevap veriyor (elle doğrulandı); MCP Inspector ve otomatik testlerle test edildi." Buradaki cevap kalitesi Claude'un. README'deki ölçülmüş sonuçlar (qwen3:4b) ile karıştırılmaz; Claude Desktop ile ölçüm yapılmadı.
 
 ### D51. İlk 20 soruya kanıt; oracle bağlam deneyi: hatalar aramadan mı, modelden mi?
 - **Soru (kullanıcı):** qwen3:4b'nin 29/41 sonucu modelden mi, aramadan mı kaynaklı?

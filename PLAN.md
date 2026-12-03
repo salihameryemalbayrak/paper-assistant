@@ -13,108 +13,50 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 
 ---
 
-## Nerede kaldık (son oturum: 2026-12-02)
+## Durum
 
-**2026-12-02 oturumu: genişletilmiş sürüm için sade plan seçildi.**
-- **Değerlendirilip çıkarılanlar:** büyük "araştırma ajanı" planı (dış makale arama/indirme, insan onayı, checkpointer, serbest tool calling ile çok araçlı ajan, tablo hesap aracı). Gerekçe: projeye göre fazla karmaşık; bir kısmı ölçülemiyor; 4B modelin araç çağırma güvenilirliği bilinmiyor.
-- **Sade plan:**
-  1. [x] MCP sunucusu (G3, D50): `app/mcp_server.py`. `search` aracı ve `papers://list` kaynağı. Inspector CLI, testler ve Claude Desktop ile (elle) doğrulandı. Node.js kuruldu (Inspector için).
-  2. [x] Küçük LangGraph akışı (G1, D56): `app/graph.py`. Arama (ilk 10 chunk) → cevap (ilk 5 ile) → deterministik kontrol → tam ret ise 10 chunk'la bir kez daha cevap. Serbest tool calling yok. İlk tasarım (router + makale başına arama) ön ölçümde elendi (D55).
-  3. [x] Tablo düzeltmesi (D57): bölünen tablolarda yalnızca altyazı başlığı tekrarlanıyor, dolgu sıkıştırıldı. Evidence recall@5 0,593 → 0,642 (tablo 0,65 → 0,75); cevaplarda elle okumaya göre değişiklik yok (4B tablo okuma sınırı). CI eşikleri 0,80 / 0,61.
-- **İlk 20 soruya kanıt eklendi (D51):** Evidence recall artık 41 soru üzerinden. Varsayılan retriever 0,707 (25 soru) → 0,593 (41 soru). CI kapısı `--min-evidence5` 0,57.
-- **Oracle deneyi (D51):** Kanıt kesin olarak bağlamdayken 4B 29 → 35/41 (tablo 3 → 7/10, şekil 4 → 7/8). 12 yanlışın 7'si arama, 3'ü model, 2'si ikisi. Kalan model hatalarının 4/6'sı gereksiz ret.
-  - Sonraki adaylar: (a) tablo/şekil aramasını iyileştirmek, (b) gereksiz reddi azaltan, ölçülen bir prompt değişikliği. G1 bu bulguya göre yeniden değerlendirilecek.
-- **Arama tarafı denendi (D52):** Reranker 41 soruyla yeniden ölçüldü, evidence recall@5 değişmedi (kapalı kalıyor). Bağlam 5 → 8: 29 → 30/41, gürültü payında; 2 uydurma etiket, +%15 gecikme. `CONTEXT_K` artık ayar, varsayılan 5.
-  - Darboğaz: kanıt bağlamdayken gereksiz ret (8 chunk'la q25, q32, q39, q45). Ret için prompt değişikliği denendi (D53).
-- **Prompt v2 denendi (D53):** Hesap/birleştirmeye izin veren, reti daraltan prompt: 29 → 29/41, doğru ret 8/8 korundu, 1 uydurma etiket. Hedeflenen retler (q25, q45) sürüyor; aynı prompt'la 14B bunları cevaplıyor, yani sınır 4B'nin kapasitesi. Varsayılan v1; `PROMPT_VERSION` ayarı eklendi.
-  - Kalan hatalar: arama (q08, q09, q11, q13) ve 4B'nin ifade eşleştirme sınırı (inference soruları).
-- **RRF'de BM25 ağırlığı denendi (D54):** 1 → 1,5 / 2 / 3: evidence recall@5 0,593 → 0,520 / 0,520 / 0,480. Yalnızca BM25'in bulduğu kanıt, üç kolun ortak adayını yenemiyor. `BM25_WEIGHT` ayarı eklendi, varsayılan 1.
-- **G1 ön ölçümü (D55):** Oracle router ile bile makale başına arama karşılaştırmada kötüleştiriyor (evidence recall@5 0,417 → süzme 0,375, alt sorgu 0,292). `route` + makale başına arama yapılmıyor.
-- **G1 yapıldı (D56):** `app/graph.py`, LangGraph: ret gelince 10 chunk'la bir kez daha dene (karar deterministik). 29 → 32/41, kayıp yok, doğru ret 8/8, uydurma etiket 0; ret gelen sorularda ~+6 sn. Graf varsayılan yapıldı (`ANSWER_FLOW=graph`; CLI, API, arayüz, eval), README'ye bölüm ve "ölçüp vazgeçtiklerimiz" tablosu eklendi.
-- **Disk:** Boş alan 8,5 GB'a düştü (11-28'de ~23 GB). Kaynağı araştırılmadı; yeni model indirmeden önce bakılmalı.
+**Temel sürüm (Aşama 0–8) tamam; genişletilmiş sürümden G1 (LangGraph) ve G3 (MCP) tamam.** Aşama 9'da 4B ↔ 14B karşılaştırması yapıldı; vLLM benchmark'ı ve ticari API ölçülmedi (D48).
 
-## Önceki oturum (2026-11-28)
-
-**Durum: Temel sürüm tamam.** Aşama 0–8 bitti, Aşama 9 büyük ölçüde bitti. Açık kalan tek madde ertelenen vLLM benchmark'ı. Son commit: `5605b67` (+ PLAN.md'deki Çince-kelime notu; commit/push edilmediyse önce o).
-
-**Son oturumda (2026-11-28) yapılanlar:**
-- **README Quickstart testi:** GitHub'dan temiz kopya, 11 adım sırayla çalıştırıldı.
-  - İndirilen PDF'ler ve `chunks.jsonl` çalışma kopyasıyla byte byte aynı.
-  - Hızlı eval aynı sayıları verdi (R@5 0,780, evidence recall@5 0,707).
-  - Sınır: uv ve Hugging Face önbellekleri hazırdı. API, arayüz ve Docker bölümleri bu testte ayrıca denenmedi.
-- **OCR kapsamdan çıkarıldı (D49).** Docling'in varsayılan ayarında OCR açık, ama hiç ölçülmedi; "taranmış belge destekleniyor" denmez.
-- **vLLM/Colab ertelendi**, notebook kaldırıldı. Kök neden aşağıda, Aşama 9 notunda.
-- **CV metni hazırlandı** (sohbette; İngilizce ve Türkçe). Kurallar:
-  - "Agentic" yazılmaz (G1 bitmeden yazılmış bir not; G1 artık var, D56). Graf deterministik bir düzeltme döngüsü; CV'de "LangGraph ile ret gelince ek bağlamla yeniden deneyen akış, 29 → 32/41" gibi ölçülmüş haliyle yazılır, "otonom ajan" denmez.
-  - vLLM ölçülmüş sonuç gibi yazılmaz.
-  - Her sayı README tablosundan alınır.
-
-**Ölçülmüş ana sonuçlar** (hybrid_en, 18 makale, 1734 chunk, 49 soru, qwen3:4b-instruct, hakem gemma3:12b, Apple M4):
+**Ölçülmüş ana sonuçlar** (varsayılan: `hybrid_en`, graf akışı; 18 makale, 1.676 chunk, 49 soru; qwen3:4b-instruct, hakem gemma3:12b; Apple M4):
 
 | Ölçüt | Değer |
 |---|---|
-| Sayfa R@5 / MRR | 0,780 / 0,539 (dense TR: 0,561) |
-| Evidence recall@5 | 0,593 (41 soru; 25 soruda 0,707; dense TR: 0,362) |
-| Doğru cevap (answer accuracy ≥ 0,5) | 29/41; 14B ile 33/41 (D48) |
-| Doğru ret | 8/8 |
-| Küçük harfli sorular, truecasing ile | 0,493 → 0,707 evidence recall (D47) |
+| Sayfa Recall@5 / MRR | 0,829 / 0,543 (D57) |
+| Evidence recall@5 | 0,642 (41 soru; tablo 0,75, şekil 0,50, karşılaştırma 0,42; D57) |
+| Doğru cevap (answer accuracy ≥ 0,5) | Zincir 29/41 → graf 32/41 (D56); yeni chunk'larla hakeme göre 33/41, elle okumaya göre 32/41 (D57). 14B, zincirle 33/41 (D48) |
+| Doğru ret ("dokümanda yok") | 8/8 |
+| Uydurma kaynak etiketi | 0 (graf) |
+| Küçük harfli sorular, truecasing ile | evidence recall 0,493 → 0,707 (25 soru, D47) |
 
-**Önceki aşamaların özeti:** Ayrıntılar aşağıdaki aşama bölümlerinde ve DECISIONS'ta.
-- Aşama 7: 18 makale, 49 soru, RAGAS, Langfuse, CI'da hızlı eval (D34–D42).
-- Aşama 8: FastAPI, Streamlit, Docker, README; varsayılan `hybrid_en` (D43–D46); truecasing (D47).
+**Ölçülüp vazgeçilenler:** her soruya 8 chunk (D52), reranker (D33, D52), prompt v2 (D53), RRF'de BM25 ağırlığı (D54), karşılaştırmalarda makale başına arama (D55).
 
-**Aşama 9 (büyük ölçüde tamam, D48):**
-- [x] Küçük (qwen3:4b) ve büyük (qwen2.5:14b) model, aynı bağlamla.
-  - Doğru cevap 29 → 33/41; tablo 3 → 8/10; çıkarım 6 → 11/11. Tek sayfa sorularında 4B daha iyi (15/15).
-  - 14B, q02'de Çinceye kayıp anlamsız bir cevap üretti.
-- [x] Hız ölçümü (`eval.llm_speed`). Docker kapalıyken; takas sonuçla birlikte kaydediliyor.
-- [x] `TRANSLATE_MODEL`, `--stored-translations`, p95 gecikme.
-- [ ] Ticari API: kullanıcı kararıyla ölçülmedi (ücretsiz kalınıyor).
-- [ ] vLLM benchmark (Colab, T4): **ertelendi** (kullanıcı kararı; Colab'da T4'e bağlanılamadı, notebook kaldırıldı). Bulunan kök neden, tekrar denenirse diye: vLLM 0.31–0.34 CUDA'da warm-up'ta koşulsuz `cutlass` import ediyor. Modül kurulu (`nvidia-cutlass-dsl`), ama yolu bir `.pth` dosyasıyla yalnızca Python açılırken ekleniyor. Notebook çekirdeği kurulumdan önce açık olduğu için görmüyor. Çözüm: kurulumdan sonra oturumu yeniden başlatmak ya da `nvidia_cutlass_dsl/dsl_packages`'ı `sys.path`'e eklemek. T4'te FA2 yok, `attention_backend="TRITON_ATTN"` gerekiyor.
-- [ ] Prefill (prompt işleme) süresinin önbelleksiz ölçümü.
-- **Bilinen sorun (README testinde görüldü), işlem yapılmadı (kullanıcı kararı):** qwen3:4b-instruct Türkçe cevaba bazen Çince kelime karıştırıyor (Ragas sorusunda "检索" = retrieval; 14B'de q02'ye benzer). Sayaç veya prompt kuralı eklenmeyecek. Seçenek: Çin kaynaklı olmayan bir cevap modeli, kod değişmeden `LLM_MODEL` ile. Not: gemma3:12b hakem olduğu için Gemma cevap modeli olursa hakem değişmeli (self-preference, D39).
-- **Sıradaki seçenekler:**
-  1. Aşama 9 yoklaması (yapılmadı).
-  2. G1 LangGraph: tablo okuma aracı ve belge karşılaştırma. Ölçümlerde en zayıf iki tür bunlar (tablo 3/10, karşılaştırma evidence recall@5 0,533). Biterse CV'ye ölçülmüş bir "agentic" maddesi eklenir.
-  3. İsteğe bağlı: vLLM benchmark'ını tekrar denemek, prefill ölçümü.
+**Bilinen sınırlamalar:**
+- **4B modelin tablo okuması ve ifade eşleştirmesi:** Kanıt bağlamdayken bile yanlış satır/sütun okuyor (q08, q32) ya da makaleden farklı adlandırılan şeyi tanımayıp reddediyor (q25, q45: "en küçük model" = `mE5small`). Prompt'la düzelmedi; 14B çözüyor (D48, D53, D57).
+- **Arama hâlâ kaçırıyor:** q09 (Tablo 13'ün parçaları aranan Tablo 2'nin önünde), q13 (şekil chunk'ını dense bulmuyor), q15 (Ragas'ın faithfulness tanımı). Kardeş makaleler dikkat dağıtıyor (q05: mE5 ↔ E5, D34).
+- **Sayfa düzeyindeki Recall iyimser:** Doğru sayfanın yanlış chunk'ı da isabet sayılıyor (D28); karar için evidence recall kullanılıyor (D36, D51).
+- **Çeviri hataları:** q11 "deneme" → "trial"; q42'de çeviri modeli soruyu çevirmek yerine cevap uydurdu (D32, D35).
+- **Hakem sayılarda cömert:** Yanlış sayılı cevaplara 0,5 verebiliyor (q32, q08; D53, D57); sonucu değiştiren cevaplar elle okunuyor.
+- **Faithfulness güncel varsayılan için ölçülmedi:** Yalnızca 11-26'daki `dense_tr_bm25_en` koşusunda ve oracle koşusunda var; tam RAGAS ölçümü yapılıyor (D58).
+- **Model bazen kısmi cevabın sonuna "Dokümanda bulamadım." ekliyor** (`partial` olarak ayrılıyor) ve kaynak etiketini bozabiliyor (`bge_m-3`; `check_citations` yakalıyor).
+- **Qwen Türkçe cevaba Çince kelime karıştırabiliyor** ("检索", D38); 14B'de bir cevap tamamen Çinceye kaydı (D48). Seçenek: Çin kaynaklı olmayan bir cevap modeli (`LLM_MODEL` ile; Gemma seçilirse hakem değişmeli, D39).
+- **Büyük şekil chunk'ları bölünürken altyazı tekrarlanmıyor.**
+- **RAGAS bağımlılığı `openai`'yi sabitliyor** (instructor `jiter<0.15`; D39).
+- **Sonuç dosyası adında chunk sürümü yok:** Aynı gün aynı seçeneklerle alınan sonuçlar yalnızca `_2` ekiyle ayrılıyor; chunk sayısı dosyanın `corpus` alanında (D57).
 
-**Oturum başında:**
-1. Docker Desktop'ı aç → `docker compose -f infra/docker-compose.yml up -d qdrant`
-2. Ollama çalışmıyorsa `ollama serve`. Cevap modeli `qwen3:4b-instruct`, hakem `gemma3:12b` (yalnızca tam eval'de).
-3. Ortamın sağlam olduğunu doğrula:
-   - `uv run pytest` (154 test geçmeli; RAGAS kurulu değilse 4'ü atlanır)
-   - `uv run python -m eval.run --fast` (varsayılan `hybrid_en`, 18 makale, 49 soru, derinlik 20: Recall@5 0,780, MRR 0,539, evidence recall@5 0,593 çıkmalı; D51)
+**Sıradaki adaylar:**
+1. G2 — Guardrails (çıktı doğrulama: Çince karakter, kaynaksız cevap; prompt injection test seti).
+2. vLLM benchmark'ı (Colab; ertelendi, kök neden Aşama 9 notunda) ve prefill süresinin ölçümü.
+3. G4 — LoRA (Colab).
+4. Ticari API karşılaştırması: yalnızca istenirse (ücretli, bkz. CLAUDE.md Maliyet kuralı).
 
-**Bilinen hatalar ve sınırlamalar:**
-- **Büyük tablolar neredeyse kopya parçalara bölünüyor:** Self-RAG Tablo 2, uzun altyazıyı ve başlığı tekrarlayan 22 parçaya bölünmüş; ne dense ne BM25 doğru parçayı ayırt edebiliyor (q08). Olası çözüm: parçalarda altyazıyı kısaltmak. Ölçülerek denenecek.
-- **Sayfa düzeyindeki Recall iyimser:** Doğru sayfanın yanlış chunk'ı da isabet sayılıyor (q08, q09: tabloyu anlatan paragraf geldi, tablo gelmedi). D28.
-- **4B model bazı cevaplarda yanlış:** q14 (E5'in yöntemini vermiyor), q12 (üç "Multi"den biri yanlış). q16 çevirili aramayla düzeldi (D32). Etiket geçerli, iddia yanlış; otomatik sayımlar yakalamıyor → Aşama 7 (RAGAS faithfulness), Aşama 9 (daha büyük model).
-- **Model bazen kısmi cevabın sonuna "Dokümanda bulamadım." ekliyor:** Prompt'taki "yalnızca bu cümle" kuralına uymuyor. Ölçümde `partial` olarak ayrılıyor; prompt düzeltmesi ölçümle yapılmalı.
-- **Model kaynak etiketini bozabiliyor:** `bge_m-3` (doğrusu `bge_m3`). `check_citations` yakalıyor.
-- **RRF tek listede bulunan chunk'ı geriye itiyor:** q11 yalnızca dense'te (6.) vardı, hibritte ilk 10'dan düştü (D31). Aynı motoru iki kola koymak ona fazladan oy verir (hybrid_en, D32).
-- **Çeviri hataları ve kelime uyuşmazlığı:** q11 "deneme" → "trial"; q07/q16 "uyum" → "alignment" (makale "agreement" diyor). Ham çeviri düzeltilmeden ölçüldü (D32).
-- **Büyük şekil chunk'ları bölünürken altyazı tekrarlanmıyor** (Aşama 3'ten açık).
-- **ARES Tablo 6'nın 4 chunk'ı 512 sınırını ~35 token aşıyor:** Geniş tablo; sütun başlığı satırı 332 token. Kabul edildi (D34). Çözüm, tablo ayırıcılarını sıkıştırmak; ölçülerek yapılmalı.
-- **Kardeş makaleler dikkat dağıtıyor:** q05'te mE5 chunk'ları E5'in sayfasını bağlamdan itti (D34).
-- **Çeviri modeli bazen uyduruyor:** q42'de soruyu çevirmek yerine yanlış bir cevap yazdı (D35). Guardrail adayı.
-- **RAGAS hakemi de yanılıyor:** q22'de bağlamda yazan "W = 4096" iddiasını reddetti (D39).
-- **RAGAS bağımlılığı `openai`'yi 3.3'e düşürdü:** instructor `jiter<0.15` istiyor; uygulama çalışıyor ama ileride çakışabilir (D39).
-- ~~Büyük/küçük harfe duyarlılık~~ → Çözüldü (D47): truecasing, küçük harfli sorularda evidence recall@5 0,493 → 0,707. Test: `uv run python -m eval.robustness`.
-- **Qwen Çinceye kayabiliyor:** 14B'de q02 cevabı tamamen bozuldu (D48); G2 çıktı doğrulama adayı.
-- **Qwen bazen Çince token sızdırıyor:** q01 cevabında "检索" (D38).
-- **Tablo cevapları zayıf:** Arama tabloları buluyor ama cevaplar 2/10 doğru. Bölünmüş tablolarda gereken satır bağlamda olmuyor; model satır okumada hata yapıyor (D36).
-- **Şekil ve karşılaştırma soruları zayıf:** Şekil sorularında R@1 = 0 (8 soru); karşılaştırmalarda R@5 0,438 (D35).
-- **Eval seti İngilizce terim ağırlıklı:** BM25'i kolaylaştırıyor olabilir; Aşama 7'de terimsiz doğal Türkçe sorular eklenmeli. D30.
-- **Hızlı eval Qdrant gerektiriyor:** CI'da henüz çalışmıyor (Aşama 7'de bellekteki Qdrant veya önceden hesaplanmış vektörlerle çözülecek).
-- Docling'in testlerde verdiği 3 DeprecationWarning zararsız (Docling'in kendi kodundan).
+**Ortamı doğrulama:**
+1. Docker Desktop → `docker compose -f infra/docker-compose.yml up -d qdrant`; `ollama serve`. Cevap modeli `qwen3:4b-instruct`, hakem `gemma3:12b` (yalnızca tam eval'de).
+2. `uv run pytest` (170 test; RAGAS kurulu değilse 4'ü atlanır).
+3. `uv run python -m eval.run --fast`: Recall@5 0,829, MRR 0,543, evidence recall@5 0,642 çıkmalı (D57).
 
-**Diskte bekleyen, kullanıcı kararı gereken** (boş alan ~23 GB):
-- `gemma3:12b` (8,2 GB): tam eval hakemi, tutuluyor.
-- bge-m3 modeli ve koleksiyonu (~2,3 GB). Koleksiyon hâlâ eski 5 makaleyle kurulu; Aşama 7'de karşılaştırma yapılacaksa yeniden indekslenmeli.
-- Reranker modelleri: bge-reranker-v2-m3 ~2,3 GB, MiniLM ~90 MB (D33, varsayılan kapalı).
+**Aşama 9 notu — vLLM (Colab, T4) kök nedeni, tekrar denenirse:** vLLM 0.31–0.34 CUDA'da warm-up'ta koşulsuz `cutlass` import ediyor. Modül kurulu (`nvidia-cutlass-dsl`), ama yolu bir `.pth` dosyasıyla yalnızca Python açılırken ekleniyor; notebook çekirdeği kurulumdan önce açık olduğu için görmüyor. Çözüm: kurulumdan sonra oturumu yeniden başlatmak ya da `nvidia_cutlass_dsl/dsl_packages`'ı `sys.path`'e eklemek. T4'te FA2 yok, `attention_backend="TRITON_ATTN"` gerekiyor.
 
 ---
-
 ## Genel akış (hedef mimari)
 
 ```
@@ -423,11 +365,11 @@ Türkçe soru ──► TR→EN çeviri ──► BM25(EN) + Dense(TR, EN) ─�
 
 ## Genişletilmiş sürüm (sırayla, opsiyonel)
 
-### G1 — LangGraph agentic akış
-- Akış: planla → ara → "sonuç yeterli mi?" → (hayır: sorguyu yeniden yaz, tekrar ara; en fazla N deneme) / tablo oku / iki makaleyi karşılaştır → cevap.
-- Düğümler, temel sürümdeki retrieval fonksiyonlarını kullanır.
-- Eval: temel RAG ile agentic akış karşılaştırılır (özellikle karşılaştırma ve tablo sorularında). Ek gecikme de ölçülür.
-- **DECISIONS.md:** LangGraph nedir? Düğüm, kenar ve durum (state) kavramları. Basit zincir neden yetmedi?
+### G1 — LangGraph akışı (tamam, D55–D56)
+- İlk tasarım (planla → ara → yeterli mi? → yeniden yaz / tablo oku / karşılaştır) ölçüme göre değişti: makale başına arama, kusursuz router'la bile üst sınırı baseline'ın altında kaldığı için yapılmadı (D55).
+- Yapılan (`app/graph.py`): arama (ilk 10 chunk) → cevap (ilk 5 ile) → deterministik kontrol → tam ret ise 10 chunk'la bir kez daha cevap. Serbest tool calling yok.
+- Eval: zincirle aynı ilk deneme; 29 → 32/41, kayıp yok, doğru ret 8/8 (D56). Varsayılan akış (`ANSWER_FLOW=graph`).
+- **DECISIONS.md:** LangGraph nedir (state, düğüm, koşullu kenar)? Neden deterministik graf, neden serbest ajan değil?
 
 ### G2 — Guardrails
 - Kaynaksız cevabı engelleme.
@@ -465,14 +407,7 @@ Türkçe soru ──► TR→EN çeviri ──► BM25(EN) + Dense(TR, EN) ─�
 
 ## Açık sorular
 
-- Küçük yerel model hangisi olacak (Türkçe kalitesi göz önüne alınarak)? Şu an: `qwen3:4b-instruct` (D27). Alternatifler `gemma3:4b`, `llama3.2:3b`; karar Aşama 9'da eval ile verilecek.
-- ~~qwen3:4b düşünme gecikmesi~~ → Ölçüldü (88 sn'ye kadar), OpenAI uyumlu API'de güvenilir biçimde kapatılamadı; `qwen3:4b-instruct`'a geçildi, soru başına ~6 sn (D27).
-- Sayfa düzeyindeki Recall iyimser: doğru sayfa, yanlış chunk (D28). Cevabı içeren chunk'ın getirilmesini ölçen ek bir ölçüt eklenmeli mi?
-- RAGAS hakem modeli: varsayılan olarak ücretsiz bir seçenek (daha büyük bir açık model, Colab'da). Ticari model yalnızca isteğe bağlı (bkz. CLAUDE.md, Maliyet kuralı).
-- Langfuse: `obs` profili (self-host) mi, Langfuse Cloud mu?
-- ~~Çeviri gerekli mi?~~ → Evet: BM25'in MRR'si 0,485 → 0,646, tam cevap 10 → 13/16; bedeli ~0,8 sn çeviri (D32). Terimsiz doğal Türkçe sorularla (Aşama 7) yeniden ölçülecek.
-- ~~Hibrit mi, dense mi?~~ → Çevirili hibrit (dense TR + BM25 EN), D32. RRF ağırlıkları 16 soruda ayarlanmadı (aşırı uyum riski); büyüyen eval setiyle yeniden bakılabilir.
-- fastembed BM25 (kök bulmalı) ile bizim BM25'in (sayıları bölmeyen) karşılaştırması: isteğe bağlı deney (D29).
-- Şekiller için VLM açıklaması gerekecek mi, yoksa caption yeterli mi? (Şekil sorularının eval sonucuna göre karar verilecek.)
-- ~~Derlem konusu~~ → RAG / arama / LLM makaleleri (bkz. DECISIONS D8). Sıradaki CC BY adaylar: ReAct (2210.03629), Chain-of-Thought (2201.11903), vLLM/PagedAttention (2309.06180).
-- ~~OCR testi için taranmış sayfa~~ → OCR kapsamdan çıkarıldı (D49).
+- Küçük yerel model: `qwen3:4b-instruct` (D27). Alternatifler (`gemma3:4b`, `llama3.2:3b`) ölçülmedi; Çince karışma sorunu (D38) bir gerekçe olabilir.
+- Şekiller için VLM açıklaması gerekir mi, yoksa altyazı yeterli mi? Şekil evidence recall@5 0,50; şekil cevapları graf ile 6/8.
+- Terimsiz, doğal Türkçe sorular: ifade biçimi etiketleri (`term` / `paraphrase` / `inference`) eklendi; `paraphrase` sorularında arama iyi (R@5 0,964), `inference` sorularında model zayıf (D53).
+- fastembed BM25 (kök bulmalı) ile bizim BM25'in karşılaştırması: isteğe bağlı deney (D29).
