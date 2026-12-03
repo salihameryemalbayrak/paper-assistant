@@ -1,4 +1,4 @@
-# Proje: Çok Modlu Makale Asistanı (agentic RAG)
+# Proje: Kaynaklı Makale Asistanı (RAG)
 
 ## Amaç
 Açık erişimli bilgisayar/yapay zekâ makaleleri üzerinde Türkçe soru-cevap yapan, cevabı **kaynak sayfa ve bölümle birlikte** gösteren bir asistan.
@@ -10,39 +10,37 @@ Bu bir öğrenme ve gösterim projesi. Hedef üç şey:
 Aşama aşama yol haritası: `PLAN.md`.
 
 ## Tasarım ilkesi
-Zorluk modelde değil **aramada**. Hedef, küçük bir yerel model (3–4B) ile iyi sonuç almak. Projenin yıldızları hibrit arama, reranking, doğru chunking, kaynak gösterme ve eval.
+Zorluk modelde değil **aramada**. Hedef, küçük bir yerel model (3–4B) ile iyi sonuç almak. Projenin yıldızları hibrit arama, doğru chunking, kaynak gösterme ve eval.
 
 ## Kapsam
 **Temel sürüm (öncelik):**
 - PDF işleme: metin, tablo, şekil (dijital PDF; OCR kapsam dışı, DECISIONS D49). Sayfa ve bölüm metadata'sı korunur.
-- Embedding + Qdrant, BM25 ile hibrit arama, TR→EN sorgu çevirisi, reranker.
+- Embedding + Qdrant, BM25 ile hibrit arama, TR→EN sorgu çevirisi. Reranker ölçüldü, varsayılan kapalı (D33).
 - Kaynaklı cevap üretimi. Kaynakta yoksa "Dokümanda bulamadım." denir.
 - Eval seti + otomatik metrikler.
 - Langfuse ile iz kaydı.
 - Docker Compose, Streamlit arayüz, FastAPI.
 - GitHub Actions: ruff + pytest + hızlı eval.
 
-**Genişletilmiş sürüm (zaman kalırsa, bu sırayla):**
-- LangGraph ile agentic akış (arama, tablo okuma, belge karşılaştırma, yeniden arama kararı).
-- Guardrails: kaynaksız cevabı engelleme, prompt injection testi, çıktı doğrulama.
-- Küçük bir MCP sunucusu (arama aracını dışa açar).
-- LoRA fine-tuning (Hugging Face PEFT, Colab).
+**Genişletilmiş sürüm:**
+- LangGraph ile cevap akışı: ret gelince daha fazla bağlamla bir kez daha cevap; karar deterministik (D56).
+- Küçük bir MCP sunucusu (arama aracını dışa açar, D50).
 
 ## Teknoloji seçimleri
 - **Dil ve altyapı:** Python 3.11+, FastAPI, Pydantic (`pydantic-settings`), paket yönetimi `uv` (`uv.lock` ile sabit sürümler).
 - **Orkestrasyon:**
   - Temel sürüm baştan **LangChain** ile kurulur: prompt şablonları, `ChatOpenAI` (+ `base_url`), retriever'lar, zincir.
-  - Agentic akış **LangGraph** ile kurulur.
+  - Cevap akışı (ret gelince tekrar deneme) **LangGraph** ile kurulur.
   - LlamaIndex kullanılmaz (LangChain ile aynı işi yapar; ikisini birden kullanmak gereksiz).
 - **Vektör DB:** Qdrant (LangChain entegrasyonu).
 - **Hibrit arama:** BM25 + dense, birleştirme RRF ile.
 - **Embedding / reranker:** Hugging Face `sentence-transformers` ile çok dilli, küçük modeller (ör. bge-m3 / multilingual-e5-small, bge-reranker). Seçim eval ile doğrulanır.
 - **Gözlemlenebilirlik:** Langfuse (LangChain callback entegrasyonu).
-- **Eval:** RAGAS + kendi Recall@k/MRR betiklerim.
+- **Eval:** RAGAS (yerel hakem) + kendi Recall@k / MRR / evidence recall betiklerim.
 - **Arayüz:** Streamlit.
 - **Konteyner:** Docker Compose. Profiller:
-  - `dev`: Ollama
-  - `gpu`: vLLM
+  - `dev`: Ollama (test edilmedi)
+  - `gpu`: vLLM (test edilmedi)
   - `obs`: Langfuse
 - **CI:** GitHub Actions.
 - LangChain API'si hızlı değişir. Sürümler sabitlenir; bir bileşenin davranışı tahmin edilmez, dokümantasyondan doğrulanır.
@@ -57,11 +55,11 @@ BM25 kelime eşleşmesine dayanır; Türkçe sorgu İngilizce metinle eşleşmez
 - Cevap Türkçe yazılır; doğrudan alıntılar orijinal dilde kalır.
 - Çevirinin katkısı ve gecikme bedeli eval ile ölçülür (çeviri açık/kapalı karşılaştırması).
 
-## Çok modluluk tanımı
-- Şekiller ingest sırasında caption (+ opsiyonel küçük VLM açıklaması) ile metne çevrilir ve "şekil" tipi chunk olarak indekslenir.
+## Tablolar ve şekiller
+- Şekiller ingest sırasında altyazılarıyla metne çevrilir ve "şekil" tipi chunk olarak indekslenir.
 - Tablolar Markdown'a çevrilip "tablo" tipi chunk olur.
 - Sorgu anında görsel model çalışmaz.
-- PDF ayrıştırıcı: Docling ve PyMuPDF örnek makalelerde karşılaştırılır (bölüm başlığı doğruluğu, tablo kalitesi, süre). Sonuç `docs/DECISIONS.md`'ye yazılır.
+- PDF ayrıştırıcı: Docling (PyMuPDF ile karşılaştırıldı, D16).
 
 ## Kaynak gösterme
 - Format: `[kısa_ad, s.7, §3.2]`. Her iddia en az bir kaynağa bağlanır.
@@ -71,24 +69,22 @@ BM25 kelime eşleşmesine dayanır; Türkçe sorgu İngilizce metinle eşleşmez
 ## Model sunucusu kuralı
 Kod yalnızca OpenAI uyumlu bir API'ye konuşur. Model sunucusu ortam değişkenleriyle değişir:
 - `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`
-- Mac'te Ollama, benchmark için vLLM, karşılaştırma için bir ticari API kullanılır; **kodda değişiklik gerektirmeden**.
+- Projede Ollama kullanılıyor; başka bir OpenAI uyumlu sunucu (vLLM, ticari API) **kodda değişiklik gerektirmeden** kullanılabilir, ama denenmedi.
 - Model adı veya adres koda gömülmez.
 - Yerel modelde, düşünme modu güvenilir biçimde kapatılamayan hibrit ("thinking") modeller yerine instruct sürümü kullanılır (ör. `qwen3:4b-instruct`; gerekçe ve ölçüm: DECISIONS D27).
 
 ## Ortam kısıtları
-- **Ana geliştirme:** MacBook Air M4 (256 GB SSD). Diske dikkat: Docker disk sınırı koy, `ollama` modellerini temizle, büyük veriyi git'e koyma.
-- **Windows makine:** RTX 3050 Ti (genelde 4 GB VRAM) + 16 GB RAM. Yalnızca küçük modeller çalışır. vLLM için WSL2 gerekir.
-- **vLLM benchmark ve LoRA:** Google Colab ücretsiz katmanı. Kiralık GPU yalnızca isteğe bağlıdır (bkz. Maliyet kuralı). Sonuçlar JSON/CSV olarak repoya veya Drive'a kaydedilir.
-- Docker imajları hem arm64 hem amd64'te çalışmalı.
-- **Langfuse:** Self-host v3 ağırdır (Postgres, ClickHouse, Redis, MinIO). Bu yüzden ya ayrı `obs` profilinde çalışır ya da Langfuse Cloud'un ücretsiz katmanı kullanılır. `LANGFUSE_*` değişkenleri yoksa kod iz göndermeden sorunsuz çalışır.
+- **Geliştirme:** MacBook Air M4 (16 GB, 256 GB SSD). Diske dikkat: Docker disk sınırı koy, `ollama` modellerini temizle, büyük veriyi git'e koyma.
+- Docker imajları hem arm64 hem amd64'te çalışmalı (arm64 Mac'te, amd64 CI'da build ediliyor).
+- **Langfuse:** Self-host (Postgres, ClickHouse, Redis, MinIO; ~3 GB bellek) ayrı `obs` profilinde çalışır. `LANGFUSE_*` değişkenleri yoksa kod iz göndermeden sorunsuz çalışır.
 
 ## Maliyet kuralı
 - **Varsayılan: her şey ücretsiz.** Proje hiçbir ücretli servis kullanılmadan baştan sona tamamlanabilir olmalı.
-- Ücretli seçenekler (ticari LLM API'si, ücretli hakem LLM, kiralık GPU, Langfuse'un ücretli planları) yalnızca **isteğe bağlıdır** ve kullanılmadan önce bana sorulur.
+- Ücretli seçenekler (ticari LLM API'si, ücretli hakem LLM, kiralık GPU) yalnızca **isteğe bağlıdır** ve kullanılmadan önce bana sorulur.
 - Ücretli bir API anahtarı kullanılacaksa:
   - önce sağlayıcının panelinde harcama limiti konur,
   - anahtarla bir şey çalıştırılmadan önce tahmini maliyet söylenir.
-- Ücretsiz katmanlar tercih edilir: Colab ücretsiz katmanı, Langfuse self-host veya ücretsiz bulut katmanı, açık (public) GitHub reposunda Actions.
+- Ücretsiz seçenekler tercih edilir: yerel modeller ve yerel hakem, Langfuse self-host, açık (public) GitHub reposunda Actions.
 
 ## Veri ve lisans kuralları
 - Derlem 15–30 makaleden oluşur. Yalnızca **CC-BY / CC0** lisanslı makaleler kullanılır. arXiv'in varsayılan lisansı yeniden dağıtıma izin vermez; lisans makale sayfasından kontrol edilir.
@@ -105,12 +101,13 @@ Kod yalnızca OpenAI uyumlu bir API'ye konuşur. Model sunucusu ortam değişken
 - **Soru türleri ve hedef dağılım:** tek sayfa (~15), tablo (~10), şekil (~8), iki makale karşılaştırma (~8), "dokümanda yok" (~8).
 - **Eval iki katmanlıdır:**
   - *Hızlı eval:* Yalnızca retrieval ölçülür, LLM çağrılmaz (Recall@k, MRR). Her değişiklikte ve CI'da çalışır.
-  - *Tam eval:* RAGAS ile faithfulness (cevap kaynağa sadık mı) ve answer relevancy (soruyu cevaplıyor mu). Birleştirmeden önce çalışır.
+  - *Cevap eval:* LLM tüm soruları cevaplar; doğru ret, uydurma kaynak etiketi ve gecikme sayılır. Retrieval veya prompt değişikliğinde çalışır.
+  - *Tam eval:* RAGAS ile answer accuracy (beklenen cevaba göre doğruluk; ana ölçüt, D40), faithfulness (cevap kaynağa sadık mı) ve answer relevancy. Sonucu değiştiren cevaplar ayrıca elle okunur.
 - RAGAS'ın hakem LLM'i sabit tutulur; adı her sonuçla birlikte yazılır.
 - Retrieval veya prompt değişikliği ölçüm olmadan birleştirilmez.
 - Rapor edilen her sayı gerçek ölçümden gelir. Ölçülmemiş sayı yazılmaz; donanım ve model adı her sonuçla birlikte belirtilir.
 - Her sonuç dosyasının adı, sonucu değiştiren tüm seçenekleri içerir (tarih, retriever, model). Eski bir sonuç yeni bir çalıştırmayla asla ezilmez.
-- **Karşılaştırma matrisi:** küçük yerel model, daha büyük açık model ve ticari API (isteğe bağlı, bkz. Maliyet kuralı); doğruluk, gecikme ve maliyet açısından karşılaştırılır.
+- **Model karşılaştırması:** küçük (4B) ve büyük (14B) yerel model, aynı arama ve bağlamla; doğruluk, hız ve bellek açısından (D48).
 
 ## Çalışma kuralları (öğrenme odaklı)
 Kodun tamamını sen yazarsın. Ben kodu okuyup anlayacağım, sorular soracağım ve gerekirse müdahale edeceğim. Amaç yetkinlik kazanmak ve projeyi derinlemesine anlatabilmek, bu yüzden:
@@ -135,22 +132,20 @@ Kodun tamamını sen yazarsın. Ben kodu okuyup anlayacağım, sorular soracağ�
   - Türkçe: `docs/DECISIONS.md` ve `PLAN.md`.
   - `README.tr.md`: `README.md`'nin Türkçe karşılığı. README değişince aynı commit'te o da güncellenir; yeni iddia eklenmez, yalnızca çeviri.
 
-## Repo yapısı (öneri)
+## Repo yapısı
 ```
-app/            # FastAPI, retrieval, agent, LLM istemcisi, config
+app/            # FastAPI, retrieval, cevap zinciri ve grafı, MCP sunucusu, LLM istemcisi, config
 ingest/         # PDF işleme, chunking, indeksleme
-eval/           # eval seti, metrikler, karşılaştırma betikleri
+eval/           # eval seti, metrikler, eval betikleri
 ui/             # Streamlit arayüz
-infra/          # docker-compose.yml (dev/gpu/obs profilleri)
+infra/          # Dockerfile, docker-compose.yml (dev/gpu/obs profilleri)
 .github/        # GitHub Actions iş akışları
 data/           # SOURCES.md (veri git'e girmez)
-docs/           # DECISIONS.md, mimari diyagram, benchmark sonuçları
-notebooks/      # Colab: vLLM benchmark, LoRA
+docs/           # DESIGN.md, DECISIONS.md, benchmark sonuçları, görseller
 tests/          # pytest
 ```
 
 ## Komutlar
-Repo iskeleti oluştukça doldurulacak:
 
 | Ne | Komut |
 |---|---|
@@ -179,7 +174,7 @@ Repo iskeleti oluştukça doldurulacak:
 | API (FastAPI) | `uv run uvicorn app.api:app --port 8000` (dokümantasyon: http://localhost:8000/docs) |
 | MCP sunucusu (stdio) | `uv run python -m app.mcp_server`; elle test: `npx @modelcontextprotocol/inspector uv run python -m app.mcp_server` (Node gerekir; `mcp dev` çalışmaz, D50) |
 | Arayüz (Streamlit) | API açıkken `uv run --group ui streamlit run ui/app.py` (http://localhost:8501) |
-| Servisleri başlatma (Docker) | `docker compose -f infra/docker-compose.yml up -d --build` (Qdrant + API + arayüz; LLM bilgisayarda). Profiller: `dev` (Ollama konteyneri), `gpu` (vLLM); ayrıntı `infra/docker-compose.yml` başı |
+| Servisleri başlatma (Docker) | `docker compose -f infra/docker-compose.yml up -d --build` (Qdrant + API + arayüz; LLM bilgisayarda). Profiller: `dev` (Ollama konteyneri), `gpu` (vLLM), ikisi de test edilmedi; ayrıntı `infra/docker-compose.yml` başı |
 
 ## Şimdilik yapılmayacaklar
 - Ham makale PDF'lerini repoya koymak
@@ -187,5 +182,5 @@ Repo iskeleti oluştukça doldurulacak:
 - Sorgu anında görsel model (VLM) çalıştırmak
 - Taranmış PDF'ler için OCR (D49)
 - Kimlik doğrulamalı / çok kullanıcılı arayüz
-- Kubernetes, canlı demo veya bulut dağıtımı (README'de ekran görüntüsü/GIF yeterli)
+- Kubernetes, canlı demo veya bulut dağıtımı (README'de ekran görüntüsü yeterli)
 - LlamaIndex
