@@ -97,8 +97,8 @@ below; judge: Gemma 3 12B, local):
 | Refuses when the answer is not in the papers | 8/8 | 8/8 |
 | Correct (RAGAS answer accuracy ≥ 0.5 vs. the expected answer) | 26/41 | **29/41** |
 | Answer accuracy, mean | 0.433 | **0.470** |
-| Faithfulness (claims supported by the context) | 0.910 | — (not measured) |
-| Answer relevancy | 0.877 | — (not measured) |
+| Faithfulness (claims supported by the context) | 0.910 | — (measured for the graph, below) |
+| Answer relevancy | 0.877 | — (measured for the graph, below) |
 | Latency per question, median (translation + search + answer) | 10.1 s | 9.9 s |
 
 The judge agreed with hand labels on 37 of 41 answers (the Dense TR + BM25 EN run, [D40](docs/DECISIONS.md)).
@@ -153,6 +153,14 @@ No question was lost: the 30 answered on the first try are the same as the chain
 3 gains, 2 are clearly right on reading and 1 is borderline (a garbled number); one more
 second-try answer is wrong and counted as such. All 8 unanswerable questions went to the
 second try and were still refused. Single run, one judge.
+
+**Faithfulness of the current default** (graph, 1,676 chunks, all three RAGAS measures;
+[D58](docs/DECISIONS.md)): faithfulness **0.955** on the 35 answers that are not refusals,
+answer relevancy 0.883, answer accuracy 33/41. Four of the five answers below 1.0 do contain a
+claim that is not in the context (a wrong table value, two papers mixed up); one of them had
+passed answer accuracy, so the two measures complement each other. Scoring the same answers
+twice gave the same answer accuracy on 41 of 41 questions: the judge is deterministic, and the
+±1-question swings between runs come from small changes in the answers.
 
 **Measured and dropped** (each idea was tested before it was kept):
 

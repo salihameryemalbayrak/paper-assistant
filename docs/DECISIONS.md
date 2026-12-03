@@ -1296,3 +1296,34 @@ START → retrieve (top 10 chunks) → answer (with the top 5) → full refusal 
 - **Decision:** The change stays: search clearly improved, no answer was lost, and the silent truncation is gone. The CI thresholds were raised to the new measurement: `--min-recall5 0.80`, `--min-evidence5 0.61` (about one question below). The CI chunk file was regenerated (`eval/ci_data.json`, tag `ci-data-29be0afff4c2`).
 - **Note (file names):** The names of results taken with the new chunks differ from the old ones only by a `_2` suffix (same day, same options); the chunk count is in the file's `corpus` field (1,676). The chunk version does not go into the file name; this is a gap.
 - **Limits:** Single run. q09 is still not solved: the pieces of Table 13 (Recall@20) are ahead of Table 2 (Recall@100); this distinction is in the caption, not the header.
+
+### D58. Faithfulness of the current default; the judge is deterministic
+- **Context:** Faithfulness and answer relevancy had been measured only on 11-26, with the then default `dense_tr_bm25_en` (D39). After D40, since decisions were made on correctness and faithfulness takes ~1.5 hours with the local judge, all runs used only `--metrics answer_accuracy`. It was not a deliberate "let's not measure it" decision; it was a gap. Meanwhile the default changed: `hybrid_en` (D46), the graph flow (D56), new chunks (D57). The invention rate of the current system was unknown; the invented-label count (0) checks only the labels, not the content of the claims.
+- **Measurement:** `eval.full` with three measures, on the graph answers of D57 (1,676 chunks, qwen3:4b-instruct, judge gemma3:12b, M4 MacBook Air; 94 min).
+
+| | Value |
+|---|---|
+| Faithfulness (35 answers; refusals are not scored) | **0.955** |
+| Table / single page / comparison / figure | 0.861 · 0.978 · 0.940 · 1.000 |
+| Answer relevancy | 0.883 |
+| Answer accuracy ≥ 0.5 | 33/41 (mean 0.537) |
+
+  - For comparison, the 11-26 measurement: faithfulness 0.910, relevancy 0.877 (30 answers, a different retriever, the chain, the old chunks). The conditions differ; a direct comparison is approximate.
+- **The 5 answers with faithfulness < 1 were read:**
+  - q08 (0.5): "70.1" instead of 55.8 for Self-RAG 13B. The answer accuracy judge had passed it with 0.5 (D57); faithfulness caught it.
+  - q14 (0.78): E5's CCPairs is described as "a small visual dataset"; "visual" is not in the context.
+  - q39 (0.8): E5's data source is also attributed to Contriever (mixing up two papers, the error type of D31).
+  - q44 (0.67): "ReAct is better than CoT"; in the table 27.4 < 29.4 (a misreading known since D38).
+  - q02 (0.67): The answer is incomplete but not wrong; the low score is partly the judge's strictness.
+  - So 4 of the 5 really contain a claim that is not in the context. **The two measures complement each other:** answer accuracy catches correctness, faithfulness catches inventions (q08 shows both sides).
+- **The judge is deterministic (new finding):** The same answers file was scored twice (only answer accuracy in D57, three measures here); answer accuracy is exactly the same on 41 of 41 questions (temperature 0).
+  - **Correction:** In D51 and D52, q23's swing was written as "the judge's borderline noise". More precisely: the judge gives the same score to the same input; the ±1-question swing arises around the threshold when the answer text changes slightly from run to run (e.g. a difference in context or translation). The "±1 question in a single run" warning still holds; its source is different.
+- **Decision:** The faithfulness and relevancy numbers of the current default were written into the READMEs. From now on the full eval (three measures) runs when the default flow changes; for intermediate trials answer accuracy alone is enough.
+- **Limits:** A single judge; faithfulness only on the 35 questions that got an answer. The judge can be wrong too (q22 in D39).
+
+### D59. Code license: MIT
+- **Decision:** The code is shared under the MIT license (`LICENSE`, `license = "MIT"` in `pyproject.toml`). The copyright line uses the GitHub username.
+- **Why:** A public repo without a license is legally "all rights reserved": the code can be read but not reused. MIT is short and permissive; the most common in the Python ecosystem.
+  - Alternatives: Apache-2.0 (an explicit patent grant, a long text; no practical difference for this project), GPL-3.0 (requires derivative work to be open as well; discourages use).
+  - Compatible with the dependencies: the libraries used are permissively licensed (Docling and LangChain MIT, the Qdrant client Apache-2.0). PyMuPDF, which is AGPL, had not been chosen anyway (D16).
+- **The papers are out of scope:** The license covers only the code. The papers and the chunk file derived from them stay CC BY 4.0; the attribution is in `data/SOURCES.md` and in the `NOTICE.md` of the CI release (D42). The READMEs state this distinction explicitly.

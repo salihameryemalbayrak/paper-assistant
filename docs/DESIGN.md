@@ -94,7 +94,12 @@ measurements: MacBook Air M4 (16 GB), Ollama; the numbers come from single runs.
   reference-based answer accuracy is the main score; it agreed with hand labels on 37 of
   41 answers ([D39](DECISIONS.md), [D40](DECISIONS.md)). Answers that change a result are
   also read by hand: the judge can be generous with numbers ([D53](DECISIONS.md),
-  [D57](DECISIONS.md)).
+  [D57](DECISIONS.md)). The judge is deterministic: scoring the same answers twice gave the
+  same result on 41 of 41 questions ([D58](DECISIONS.md)).
+- **Faithfulness of the current default:** 0.955 on the 35 non-refusal answers (answer
+  relevancy 0.883). Four of the five answers below 1.0 contain a claim that is not in the
+  context; faithfulness catches inventions, answer accuracy catches wrong answers
+  ([D58](DECISIONS.md)).
 - **Oracle diagnosis:** putting the evidence chunks into the context raised correct answers
   from 29 to 35/41, which split the 12 errors into 7 retrieval, 3 model and 2 both
   ([D51](DECISIONS.md)).
@@ -112,6 +117,11 @@ measurements: MacBook Air M4 (16 GB), Ollama; the numbers come from single runs.
 | Prompt allowing arithmetic, narrower refusal rule | 29/41 → 29/41; the refused questions are a 4B limit, the 14B model answers them | [D53](DECISIONS.md) |
 | More weight for BM25 in RRF | evidence recall@5 0.593 → 0.480–0.520: chunks found by all branches still win | [D54](DECISIONS.md) |
 | Per-paper search for comparisons | below baseline even with an oracle router | [D55](DECISIONS.md) |
+
+## License
+
+The code is MIT-licensed; the papers and the chunk file derived from them stay CC BY 4.0, with
+attribution in `data/SOURCES.md` ([D59](DECISIONS.md)).
 
 ## Serving
 

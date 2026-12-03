@@ -1291,3 +1291,34 @@ START → retrieve (ilk 10 chunk) → answer (ilk 5 ile) → tam ret ve 1. denem
 - **Karar:** Değişiklik kalıyor: arama açıkça iyileşti, hiçbir cevap kaybedilmedi, sessiz kesme ortadan kalktı. CI eşikleri yeni ölçüme göre yükseltildi: `--min-recall5 0.80`, `--min-evidence5 0.61` (yaklaşık bir soru aşağısı). CI chunk dosyası yeniden üretildi (`eval/ci_data.json`, tag `ci-data-29be0afff4c2`).
 - **Not (dosya adları):** Yeni chunk'larla alınan sonuçların adı eskilerden yalnızca `_2` ekiyle ayrılıyor (aynı gün, aynı seçenekler); chunk sayısı dosyanın `corpus` alanında (1.676). Chunk sürümü dosya adına girmiyor; bu bir eksik.
 - **Sınırlar:** Tek koşu. q09 hâlâ çözülmedi: Tablo 13'ün (Recall@20) parçaları Tablo 2'nin (Recall@100) önünde; bu ayrım altyazıda, başlıkta değil.
+
+### D58. Güncel varsayılanın faithfulness ölçümü; hakem belirlenimci
+- **Bağlam:** Faithfulness ve answer relevancy yalnızca 11-26'da, o zamanki varsayılan `dense_tr_bm25_en` ile ölçülmüştü (D39). D40'tan sonra kararlar doğruluğa göre verildiği ve faithfulness yerel hakemle ~1,5 saat sürdüğü için bütün koşular yalnızca `--metrics answer_accuracy` ile yapıldı. Bilinçli bir "ölçmeyelim" kararı değildi; bir eksikti. Bu arada varsayılan değişti: `hybrid_en` (D46), graf akışı (D56), yeni chunk'lar (D57). Güncel sistemin uydurma oranı bilinmiyordu; uydurma etiket sayısı (0) yalnızca etiketleri, iddiaların içeriğini değil kontrol ediyor.
+- **Ölçüm:** `eval.full` üç ölçütle, D57'deki graf cevapları üzerinde (1.676 chunk, qwen3:4b-instruct, hakem gemma3:12b, M4 MacBook Air; 94 dk).
+
+| | Değer |
+|---|---|
+| Faithfulness (35 cevap; retler puanlanmıyor) | **0,955** |
+| Tablo / tek sayfa / karşılaştırma / şekil | 0,861 · 0,978 · 0,940 · 1,000 |
+| Answer relevancy | 0,883 |
+| Answer accuracy ≥ 0,5 | 33/41 (ortalama 0,537) |
+
+  - Karşılaştırma için 11-26 ölçümü: faithfulness 0,910, relevancy 0,877 (30 cevap, farklı retriever, zincir, eski chunk'lar). Koşullar farklı; doğrudan karşılaştırma yaklaşık.
+- **Faithfulness < 1 olan 5 cevap okundu:**
+  - q08 (0,5): Self-RAG 13B için 55,8 yerine "70,1". Answer accuracy hakemi bunu 0,5 ile geçirmişti (D57); faithfulness yakaladı.
+  - q14 (0,78): E5'in CCPairs'i "küçük bir görsel veri seti" olarak anlatılıyor; "görsel" bağlamda yok.
+  - q39 (0,8): E5'in veri kaynağı Contriever'a da mal ediliyor (iki makaleyi karıştırma, D31'deki hata türü).
+  - q44 (0,67): "ReAct, CoT'den daha iyi"; tabloda 27,4 < 29,4 (D38'den beri bilinen okuma hatası).
+  - q02 (0,67): Cevap eksik ama yanlış değil; düşük puan kısmen hakemin katılığı.
+  - Yani 5'in 4'ünde gerçekten bağlamda olmayan bir iddia var. **İki ölçüt birbirini tamamlıyor:** answer accuracy doğruluğu, faithfulness uydurmayı yakalıyor (q08 iki yönü de gösteriyor).
+- **Hakem belirlenimci (yeni bulgu):** Aynı cevap dosyası iki kez puanlandı (D57'de yalnızca answer accuracy, burada üç ölçütle); 41 sorunun 41'inde answer accuracy birebir aynı (temperature 0).
+  - **Düzeltme:** D51 ve D52'de q23'ün oynaması "hakemin sınır gürültüsü" diye yazılmıştı. Doğrusu: aynı girdiye hakem aynı puanı veriyor; ±1 soruluk oynama, cevap metni koşudan koşuya biraz değişince (ör. bağlam ya da çeviri farkı) eşik etrafında oluşuyor. "Tek koşuda ±1 soru" uyarısı geçerli, kaynağı farklı.
+- **Karar:** README'lere güncel varsayılanın faithfulness ve relevancy sayıları yazıldı. Tam eval (üç ölçüt) bundan sonra varsayılan akış değişince çalıştırılır; ara denemelerde yalnızca answer accuracy yeterli.
+- **Sınırlar:** Tek hakem; faithfulness yalnızca cevap veren 35 soruda. Hakem de yanılabiliyor (D39'daki q22).
+
+### D59. Kod lisansı: MIT
+- **Karar:** Kod MIT lisansıyla paylaşılıyor (`LICENSE`, `pyproject.toml`'da `license = "MIT"`). Telif satırı GitHub kullanıcı adıyla.
+- **Neden:** Lisanssız bir public repo hukuken "tüm hakları saklı" sayılır: kod okunabilir ama yeniden kullanılamaz. MIT kısa ve izin verici; Python ekosisteminde en yaygını.
+  - Alternatifler: Apache-2.0 (açık patent izni, uzun metin; bu proje için pratik fark yok), GPL-3.0 (türev işin de açık olmasını şart koşar; kullanımı caydırır).
+  - Bağımlılıklarla uyumlu: kullanılan kütüphaneler izin verici lisanslı (Docling ve LangChain MIT, Qdrant istemcisi Apache-2.0). AGPL'li PyMuPDF zaten seçilmemişti (D16).
+- **Makaleler kapsam dışı:** Lisans yalnızca kodu kapsar. Makaleler ve onlardan türetilen chunk dosyası CC BY 4.0 olarak kalır; atıflar `data/SOURCES.md`'de ve CI release'indeki `NOTICE.md`'de (D42). README'lerde bu ayrım açıkça yazıyor.

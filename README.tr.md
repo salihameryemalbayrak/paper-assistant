@@ -99,8 +99,8 @@ zincir; hakem: Gemma 3 12B, yerel):
 | Cevap makalelerde yokken reddediyor | 8/8 | 8/8 |
 | Doğru (beklenen cevaba göre RAGAS answer accuracy ≥ 0,5) | 26/41 | **29/41** |
 | Answer accuracy, ortalama | 0,433 | **0,470** |
-| Faithfulness (bağlamla desteklenen iddialar) | 0,910 | — (ölçülmedi) |
-| Answer relevancy | 0,877 | — (ölçülmedi) |
+| Faithfulness (bağlamla desteklenen iddialar) | 0,910 | — (graf için ölçüldü, aşağıda) |
+| Answer relevancy | 0,877 | — (graf için ölçüldü, aşağıda) |
 | Soru başına gecikme, ortanca (çeviri + arama + cevap) | 10,1 sn | 9,9 sn |
 
 Hakem, 41 cevabın 37'sinde elle verilen etiketlerle aynı kararı verdi (Dense TR + BM25 EN
@@ -158,6 +158,14 @@ Hiçbir soru kaybedilmedi: ilk denemede cevaplanan 30 soru zincirin cevaplarıyl
 3 kazancın 2'si elle okumaya göre açıkça doğru, 1'i sınırda (bozuk bir sayı). İkinci denemeden
 gelen bir cevap daha yanlış ve yanlış olarak sayıldı. Cevabı makalelerde olmayan 8 sorunun
 hepsi ikinci denemeye girdi ve yine reddedildi. Tek koşu, tek hakem.
+
+**Güncel varsayılanın faithfulness ölçümü** (graf, 1.676 chunk, üç RAGAS ölçütü;
+[D58](docs/DECISIONS.tr.md)): ret olmayan 35 cevapta faithfulness **0,955**, answer relevancy
+0,883, answer accuracy 33/41. 1,0'ın altında kalan beş cevabın dördünde gerçekten bağlamda
+olmayan bir iddia var (yanlış bir tablo değeri, iki makalenin karıştırılması); bunlardan biri
+answer accuracy'den geçmişti, yani iki ölçüt birbirini tamamlıyor. Aynı cevaplar iki kez
+puanlandığında 41 sorunun 41'inde aynı answer accuracy çıktı: hakem belirlenimci; koşular
+arasındaki ±1 soruluk oynama cevaplardaki küçük değişikliklerden geliyor.
 
 **Ölçülüp vazgeçilenler** (her fikir tutulmadan önce denendi):
 

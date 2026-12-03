@@ -24,6 +24,7 @@ Her aşamada şu başlıklar var:
 | Doğru cevap (answer accuracy ≥ 0,5) | Zincir 29/41 → graf 32/41 (D56); yeni chunk'larla hakeme göre 33/41, elle okumaya göre 32/41 (D57). 14B, zincirle 33/41 (D48) |
 | Doğru ret ("dokümanda yok") | 8/8 |
 | Uydurma kaynak etiketi | 0 (graf) |
+| Faithfulness / answer relevancy | 0,955 / 0,883 (35 cevap; D58) |
 | Küçük harfli sorular, truecasing ile | evidence recall 0,493 → 0,707 (25 soru, D47) |
 
 **Ölçülüp vazgeçilenler:** her soruya 8 chunk (D52), reranker (D33, D52), prompt v2 (D53), RRF'de BM25 ağırlığı (D54), karşılaştırmalarda makale başına arama (D55).
@@ -33,8 +34,7 @@ Her aşamada şu başlıklar var:
 - **Arama hâlâ kaçırıyor:** q09 (Tablo 13'ün parçaları aranan Tablo 2'nin önünde), q13 (şekil chunk'ını dense bulmuyor), q15 (Ragas'ın faithfulness tanımı). Kardeş makaleler dikkat dağıtıyor (q05: mE5 ↔ E5, D34).
 - **Sayfa düzeyindeki Recall iyimser:** Doğru sayfanın yanlış chunk'ı da isabet sayılıyor (D28); karar için evidence recall kullanılıyor (D36, D51).
 - **Çeviri hataları:** q11 "deneme" → "trial"; q42'de çeviri modeli soruyu çevirmek yerine cevap uydurdu (D32, D35).
-- **Hakem sayılarda cömert:** Yanlış sayılı cevaplara 0,5 verebiliyor (q32, q08; D53, D57); sonucu değiştiren cevaplar elle okunuyor.
-- **Faithfulness güncel varsayılan için ölçülmedi:** Yalnızca 11-26'daki `dense_tr_bm25_en` koşusunda ve oracle koşusunda var; tam RAGAS ölçümü yapılıyor (D58).
+- **Hakem sayılarda cömert:** Answer accuracy yanlış sayılı cevaplara 0,5 verebiliyor (q32, q08; D53, D57); faithfulness bunları yakalıyor (q08, D58). Sonucu değiştiren cevaplar elle okunuyor.
 - **Model bazen kısmi cevabın sonuna "Dokümanda bulamadım." ekliyor** (`partial` olarak ayrılıyor) ve kaynak etiketini bozabiliyor (`bge_m-3`; `check_citations` yakalıyor).
 - **Qwen Türkçe cevaba Çince kelime karıştırabiliyor** ("检索", D38); 14B'de bir cevap tamamen Çinceye kaydı (D48).
 - **Büyük şekil chunk'ları bölünürken altyazı tekrarlanmıyor.**
@@ -42,10 +42,9 @@ Her aşamada şu başlıklar var:
 - **Sonuç dosyası adında chunk sürümü yok:** Aynı gün aynı seçeneklerle alınan sonuçlar yalnızca `_2` ekiyle ayrılıyor; chunk sayısı dosyanın `corpus` alanında (D57).
 
 **Sıradaki adaylar** (mevcut sistemdeki bilinen sınırlamalar):
-1. Faithfulness ölçümünü tamamlamak ve README'ye yazmak (D58).
-2. Sonuç dosyası adına chunk sürümünü eklemek.
-3. q09: tablo parçalarında altyazıdaki ayırt edici bilgiyi (Recall@100 / Recall@20) korumak; ölçülerek.
-4. Bölünen şekil chunk'larında altyazıyı tekrarlamak; ölçülerek.
+1. Sonuç dosyası adına chunk sürümünü eklemek.
+2. q09: tablo parçalarında altyazıdaki ayırt edici bilgiyi (Recall@100 / Recall@20) korumak; ölçülerek.
+3. Bölünen şekil chunk'larında altyazıyı tekrarlamak; ölçülerek.
 
 **Ortamı doğrulama:**
 1. Docker Desktop → `docker compose -f infra/docker-compose.yml up -d qdrant`; `ollama serve`. Cevap modeli `qwen3:4b-instruct`, hakem `gemma3:12b` (yalnızca tam eval'de).
