@@ -20,7 +20,7 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 - **Sade plan:**
   1. [x] MCP sunucusu (G3, D50): `app/mcp_server.py`. `search` aracı ve `papers://list` kaynağı. Inspector CLI, testler ve Claude Desktop ile (elle) doğrulandı. Node.js kuruldu (Inspector için).
   2. [x] Küçük LangGraph akışı (G1, D56): `app/graph.py`. Arama (ilk 10 chunk) → cevap (ilk 5 ile) → deterministik kontrol → tam ret ise 10 chunk'la bir kez daha cevap. Serbest tool calling yok. İlk tasarım (router + makale başına arama) ön ölçümde elendi (D55).
-  3. [ ] İsteğe bağlı: tablo düzeltmesi, veri tarafında (altyazı tekrarı, satır satır metin; D36).
+  3. [x] Tablo düzeltmesi (D57): bölünen tablolarda yalnızca altyazı başlığı tekrarlanıyor, dolgu sıkıştırıldı. Evidence recall@5 0,593 → 0,642 (tablo 0,65 → 0,75); cevaplarda elle okumaya göre değişiklik yok (4B tablo okuma sınırı). CI eşikleri 0,80 / 0,61.
 - **İlk 20 soruya kanıt eklendi (D51):** Evidence recall artık 41 soru üzerinden. Varsayılan retriever 0,707 (25 soru) → 0,593 (41 soru). CI kapısı `--min-evidence5` 0,57.
 - **Oracle deneyi (D51):** Kanıt kesin olarak bağlamdayken 4B 29 → 35/41 (tablo 3 → 7/10, şekil 4 → 7/8). 12 yanlışın 7'si arama, 3'ü model, 2'si ikisi. Kalan model hatalarının 4/6'sı gereksiz ret.
   - Sonraki adaylar: (a) tablo/şekil aramasını iyileştirmek, (b) gereksiz reddi azaltan, ölçülen bir prompt değişikliği. G1 bu bulguya göre yeniden değerlendirilecek.

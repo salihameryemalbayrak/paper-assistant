@@ -19,7 +19,7 @@ measured evaluation set. Every number below comes from a recorded run in
 flowchart LR
     subgraph ingest["Ingest (offline)"]
         pdf["18 PDFs<br/>(CC BY 4.0, arXiv)"] --> docling["Docling<br/>text, tables, figure captions"]
-        docling --> chunks["1,734 chunks<br/>page + section metadata"]
+        docling --> chunks["1,676 chunks<br/>page + section metadata"]
         chunks --> e5["multilingual-e5-small"] --> qdrant[("Qdrant")]
         chunks --> bm25[("BM25<br/>in memory")]
     end
@@ -61,22 +61,28 @@ Eval set: 49 Turkish questions (15 single-page, 10 table, 8 figure, 8 two-paper 
 terms (`term`), in other words (`paraphrase`), or needing a calculation or combination
 (`inference`). 20 were checked by hand; 29 were drafted by an LLM and verified
 automatically by verbatim evidence quotes from the cited pages
-([D35](docs/DECISIONS.md)). Setup: 18 papers, 1,734 chunks, MacBook Air M4 (16 GB).
+([D35](docs/DECISIONS.md)). Setup: 18 papers, 1,676 chunks, MacBook Air M4 (16 GB).
 
-**Retrieval** (41 answerable questions, all with evidence quotes since 2026-12-02;
-multilingual-e5-small, 20 results per branch):
+**Retrieval** (41 answerable questions, all with evidence quotes; multilingual-e5-small,
+20 results per branch; 1,676 chunks after the table chunking change of 2026-12-03, [D57](docs/DECISIONS.md)):
 
 | Retriever | Recall@5 (page) | Recall@10 | MRR | Evidence recall@5 (chunk) | R@5 `term` | R@5 `paraphrase` | R@5 `inference` |
 |---|---|---|---|---|---|---|---|
-| Dense, Turkish query | 0.561 | 0.780 | 0.512 | 0.362 | 0.500 | 0.571 | 0.636 |
-| BM25, English query | 0.695 | 0.829 | **0.580** | 0.370 | **0.844** | 0.643 | 0.545 |
-| Dense TR + BM25 EN | 0.768 | 0.866 | 0.509 | 0.496 | 0.719 | 0.893 | 0.682 |
-| **Dense TR + dense EN + BM25 EN (default)** | **0.780** | **0.866** | 0.539 | **0.593** | 0.719 | **0.893** | **0.727** |
+| Dense, Turkish query | 0.610 | 0.732 | 0.487 | 0.386 | 0.625 | 0.571 | 0.636 |
+| BM25, English query | 0.695 | 0.829 | **0.563** | 0.362 | **0.844** | 0.643 | 0.545 |
+| Dense TR + BM25 EN | 0.768 | 0.866 | 0.510 | 0.520 | 0.719 | 0.893 | 0.682 |
+| **Dense TR + dense EN + BM25 EN (default)** | **0.829** | **0.866** | 0.543 | **0.642** | 0.781 | **0.964** | **0.727** |
 
 Page-level recall counts a hit when any chunk from the right page is retrieved; evidence
 recall asks whether the sentence or table row the answer needs actually reaches the model.
 Until 2026-12-02 only the 25 LLM-drafted questions had evidence quotes (default: 0.707);
 the 16 hand-checked ones got them too, and they are harder at chunk level ([D51](docs/DECISIONS.md)).
+Split tables used to repeat their full caption and header in every piece, leaving room for
+one row (Self-RAG's Table 2 became 22 near-identical chunks); repeating only the caption's
+title raised the default's evidence recall@5 from 0.593 to 0.642 (tables 0.65 → 0.75).
+The answer tables below were measured before this change (1,734 chunks); with it, the
+default graph scored 33/41 by the judge, but the one new "correct" answer has a wrong number,
+so by reading it is unchanged ([D57](docs/DECISIONS.md)).
 
 **Answers** (Qwen3 4B Instruct, one answer from 5 chunks, i.e. the chain without the retry
 below; judge: Gemma 3 12B, local):
@@ -251,7 +257,7 @@ uv run uvicorn app.api:app --port 8000   # Qdrant and the LLM server must be run
 
 The answer flow is set by `ANSWER_FLOW`: `graph` (default, one more try on refusal) or
 `chain` (one answer). The same setting drives the CLI and the answer eval.
-- `GET /health` checks the vector index (`{"status": "ok", "chunks": 1734}`).
+- `GET /health` checks the vector index (`{"status": "ok", "chunks": 1676}`).
 - Interactive documentation: http://localhost:8000/docs
 
 ```bash

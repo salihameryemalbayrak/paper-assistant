@@ -1,6 +1,12 @@
 import re
 
-from ingest.chunk import MAX_TOKENS, TARGET_TOKENS, estimate_tokens, short_caption
+from ingest.chunk import (
+    MAX_TOKENS,
+    TARGET_TOKENS,
+    compact_table,
+    estimate_tokens,
+    short_caption,
+)
 from ingest.chunk import chunk_paper as _chunk_paper
 from ingest.chunk import split_table as _split_table
 from ingest.elements import Element, ElementType
@@ -213,3 +219,33 @@ def test_short_caption_falls_back_to_first_words():
         "Table 2: Overall results on six tasks."
     )
     assert short_caption(" ".join(["w"] * 50)) == " ".join(["w"] * 30)
+
+
+def test_short_caption_keeps_the_first_sentence():
+    caption = "Table 2: Overall results on six tasks. Bold numbers indicate the best model."
+    assert short_caption(caption) == "Table 2: Overall results on six tasks."
+
+
+def test_split_table_repeats_only_the_caption_title_and_indexes_it_once():
+    caption = "Table 2: Overall results. Bold numbers indicate the best; ∗ marks concurrent work."
+    table = "\n".join(
+        [caption, "", "| m | acc |", "|---|---|", *[f"| r{i} | {i} |" for i in range(40)]]
+    )
+    count = lambda text: len(text.split())  # noqa: E731  one token per word
+
+    pieces = _split_table(table, count, max_tokens=60)  # the caption is far below half
+
+    assert pieces[0] == caption
+    assert all(p.startswith("Table 2: Overall results.\n") for p in pieces[1:])
+    rows = [line for p in pieces[1:] for line in p.splitlines() if line.startswith("| r")]
+    assert len(rows) == 40
+
+
+def test_compact_table_collapses_padding_but_not_the_caption():
+    table = "\n".join(
+        ["Table 1: Spaced   out  caption.", "", "| Model      | Acc   |",
+         "|------------|-------|", "| Ağ  ışık   | 55.8  |"]
+    )  # fmt: skip
+    assert compact_table(table) == (
+        "Table 1: Spaced   out  caption.\n\n| Model | Acc |\n|---|---|\n| Ağ ışık | 55.8 |"
+    )

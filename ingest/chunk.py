@@ -6,7 +6,9 @@ Rules (see docs/DECISIONS.md, D20):
 - Paragraphs are merged up to TARGET_TOKENS; a paragraph above MAX_TOKENS is split at
   sentence boundaries with a small overlap.
 - A table is one chunk; a table above MAX_TOKENS is split into row groups, and every
-  piece repeats the caption and the header row so the numbers stay interpretable.
+  piece repeats the caption's title and the header row so the numbers stay
+  interpretable. The full caption is indexed once, as its own piece (D57).
+- Table padding is collapsed ("| a      |" -> "| a |", "|-------|" -> "|---|").
 - A figure caption is its own chunk.
 - `search_text` (used for embedding and BM25) is prefixed with "paper title > section";
   `text` (shown to the LLM and the user) is the original content.
@@ -17,6 +19,7 @@ Usage:
 
 import json
 import math
+import re
 from collections import Counter
 from collections.abc import Callable
 from enum import StrEnum
@@ -86,11 +89,27 @@ class Chunk(BaseModel):
 
 
 def short_caption(caption: str, max_words: int = 30) -> str:
-    """ "Table 1: Title: long explanation" -> "Table 1: Title"; else the first words."""
+    """The caption's title: "Table 1: Title: explanation" -> "Table 1: Title",
+    "Table 2: Title. Explanation." -> "Table 2: Title."; else the first words."""
     parts = caption.split(": ")
     if len(parts) >= 3 and len(parts[1].split()) <= max_words:
         return f"{parts[0]}: {parts[1]}"
+    if (end := caption.find(". ")) != -1 and len(caption[: end + 1].split()) <= max_words:
+        return caption[: end + 1]
     return " ".join(caption.split()[:max_words])
+
+
+def compact_table(markdown: str) -> str:
+    """Collapse the padding of Markdown table lines; other lines (the caption) unchanged.
+
+    Docling aligns columns with spaces and dashes; they carry no content, and repeated in
+    every piece of a split table they take room from the rows (D57).
+    """
+    lines = [
+        re.sub(r"-{3,}", "---", re.sub(r"[ \t]{2,}", " ", line)) if line.startswith("|") else line
+        for line in markdown.splitlines()
+    ]
+    return "\n".join(lines)
 
 
 def split_table(
@@ -109,12 +128,13 @@ def split_table(
     rows = lines[first_row + 2 :]
 
     pieces: list[str] = []
-    # A caption longer than half the budget leaves no room for rows when repeated in
-    # every piece (ARES Table 1: 356 tokens, pieces of ~770). Index the full caption once
+    # Repeated in every piece, a full caption leaves little room for rows: Self-RAG
+    # Table 2 (145-token caption, 155-token header) became 22 pieces of one row each,
+    # 90% identical text (D57; ARES Table 1 earlier, D24). Index the full caption once
     # as its own piece and repeat only its title.
-    if caption and count_tokens(caption) > max_tokens // 2:
+    if caption and (title := short_caption(caption)) != caption:
         pieces.append(caption)
-        caption = short_caption(caption)
+        caption = title
     prefix = ([caption, ""] if caption else []) + header
 
     group: list[str] = []
@@ -161,7 +181,8 @@ def _chunk_group(group: list[Element], count_tokens: TokenCounter) -> list[Piece
         if element.type == ElementType.TABLE:
             flush()
             pieces += [
-                ([element], ChunkType.TABLE, t) for t in split_table(element.text, count_tokens)
+                ([element], ChunkType.TABLE, t)
+                for t in split_table(compact_table(element.text), count_tokens)
             ]
         elif element.type in (ElementType.FIGURE, ElementType.CAPTION):
             flush()

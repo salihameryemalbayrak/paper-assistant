@@ -1261,3 +1261,31 @@ START → retrieve (ilk 10 chunk) → answer (ilk 5 ile) → tam ret ve 1. denem
 - **Varsayılan yapıldı (aynı gün):** `ANSWER_FLOW` ayarı (`graph` | `chain`, varsayılan `graph`). CLI (`app.ask`), API ve cevap eval'i aynı ayarı izler (`app.graph.build_answerer`). Eval'deki `--graph` bayrağı kaldırıldı: hızlı eval'in `RETRIEVER`'ı ölçmesi gibi, cevap eval'i de sistemin kullandığı akışı ölçer. Eski (zincir) sonuçlarla karşılaştırma ve `--oracle` için `ANSWER_FLOW=chain`.
   - API cevabına `attempts` alanı eklendi (2: ikinci denemeden gelen cevap); arayüz bunu bir notla gösteriyor. API'de elle deneme (q36): `attempts: 2`, 10 kaynak, doğru cevap, 25 sn.
   - Gerekçe: ölçülmüş kazanç (+3, kayıp yok), doğru ret ve uydurma etiket değişmedi; bedel yalnızca ret gelen sorularda ek bir LLM çağrısı.
+
+### D57. Bölünen tablolar: parçalarda yalnızca altyazı başlığı, dolgu sıkıştırıldı
+- **Bağlam:** q08 ve q09'un kanıtı hiçbir arama kolunda üst sıralarda değildi (q08: 14.–32. sıra). Self-RAG Tablo 2 **22 parçaya** bölünmüştü ve her parçada **tek satır** vardı.
+  - e5 tokenizer'ıyla ölçüm (`self_rag-0042`): altyazı 145, başlık satırı 155, ayraç 56, veri satırı 50 token. Parçanın ~%90'ı tekrarlanan metin; 22 embedding neredeyse aynı.
+  - Tire ve boşluk dolgusu tahmin ettiğim kadar büyük değil: e5'in tokenizer'ı tire dizilerini birleştiriyor, sıkıştırma tablo token'larını yalnızca %6 azaltıyor. Asıl maliyet her parçada tekrarlanan tam altyazı.
+  - Önceki kural altyazıyı yalnızca bütçenin yarısını (200 token) aşarsa kısaltıyordu (D24, ARES Tablo 1); 145 token'lık altyazı tam tekrarlanıyordu.
+- **Değişiklik (`ingest/chunk.py`):**
+  - Bölünen her tabloda parçalar altyazının yalnızca başlığını tekrarlar ("Table 2: Overall experiment results on six tasks."); tam altyazı bir kez, ayrı bir chunk olarak indekslenir. `short_caption` artık ilk cümleyi de tanıyor.
+  - Tablo satırlarındaki dolgu sıkıştırılır (`compact_table`: `|------|` → `|---|`, çoklu boşluk → tek). Altyazı satırlarına dokunulmaz. Kanıt alıntıları boşluk normalize edilerek eşleştiği için eval seti etkilenmedi (`check_evidence`: 49/49, bölünmüş alıntı 0).
+- **Sonuç (chunk'lar):** 1.734 → 1.676 chunk, tablo chunk'ı 412 → 354; Self-RAG Tablo 2: 22 → 8 parça.
+  - Yan kazanç: 400 token'ı aşan chunk 36 → 4. Önceden 4 ARES tablo parçası `passage:` ön ekiyle 512'yi aşıyor ve embedding modelinde **sessizce kesiliyordu** (545 token'a kadar); artık en büyüğü 485, kesilen yok.
+- **Ölçüm 1 — arama** (hızlı eval, 41 soru, kayıtlı çeviriler, depth 20, multilingual-e5-small, M4):
+
+| hybrid_en | Önce (1.734 chunk) | Sonra (1.676 chunk) |
+|---|---|---|
+| Evidence recall@5 | 0,593 | **0,642** |
+| Evidence recall@10 | 0,715 | 0,740 |
+| Sayfa Recall@5 / MRR | 0,780 / 0,539 | 0,829 / 0,543 |
+| Tablo / şekil (ev@5) | 0,65 / 0,38 | 0,75 / 0,50 |
+
+  - Kazanılan: q08 (0/2 → 1/2), q31, q36. Kaybedilen: q25 (1/2 → 0/2).
+  - Diğer retriever'lar da yeniden ölçüldü (README tablosu); sıralama değişmedi, varsayılan en iyi.
+- **Ölçüm 2 — cevaplar** (graf, qwen3:4b-instruct; hakem gemma3:12b):
+  - Hakem: 32/41 → 33/41; doğru ret 8/8, uydurma etiket 0, kayıp yok. İkinci denemeye giren 19 → 16.
+  - **Elle okuma: kazanç yok.** Tek değişen q08: Ret-ChatGPT değeri doğru (50,8), Self-RAG 13B için 55,8 yerine 70,1 yazıyor. Hakem 0,5 verdi; sayılarda cömert (D53'teki q32 gibi). Kanıt artık bağlama giriyor, ama tabloyu doğru satır/sütundan okumak 4B'nin sınırı (D48, D53).
+- **Karar:** Değişiklik kalıyor: arama açıkça iyileşti, hiçbir cevap kaybedilmedi, sessiz kesme ortadan kalktı. CI eşikleri yeni ölçüme göre yükseltildi: `--min-recall5 0.80`, `--min-evidence5 0.61` (yaklaşık bir soru aşağısı). CI chunk dosyası yeniden üretildi (`eval/ci_data.json`, tag `ci-data-29be0afff4c2`).
+- **Not (dosya adları):** Yeni chunk'larla alınan sonuçların adı eskilerden yalnızca `_2` ekiyle ayrılıyor (aynı gün, aynı seçenekler); chunk sayısı dosyanın `corpus` alanında (1.676). Chunk sürümü dosya adına girmiyor; bu bir eksik.
+- **Sınırlar:** Tek koşu. q09 hâlâ çözülmedi: Tablo 13'ün (Recall@20) parçaları Tablo 2'nin (Recall@100) önünde; bu ayrım altyazıda, başlıkta değil.
