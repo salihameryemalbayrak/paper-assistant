@@ -25,7 +25,11 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 - **Oracle deneyi (D51):** Kanıt kesin olarak bağlamdayken 4B 29 → 35/41 (tablo 3 → 7/10, şekil 4 → 7/8). 12 yanlışın 7'si arama, 3'ü model, 2'si ikisi. Kalan model hatalarının 4/6'sı gereksiz ret.
   - Sonraki adaylar: (a) tablo/şekil aramasını iyileştirmek, (b) gereksiz reddi azaltan, ölçülen bir prompt değişikliği. G1 bu bulguya göre yeniden değerlendirilecek.
 - **Arama tarafı denendi (D52):** Reranker 41 soruyla yeniden ölçüldü, evidence recall@5 değişmedi (kapalı kalıyor). Bağlam 5 → 8: 29 → 30/41, gürültü payında; 2 uydurma etiket, +%15 gecikme. `CONTEXT_K` artık ayar, varsayılan 5.
-  - Darboğaz: kanıt bağlamdayken gereksiz ret (8 chunk'la q25, q32, q39, q45). **Sıradaki: ret davranışı için ölçülen prompt değişikliği.**
+  - Darboğaz: kanıt bağlamdayken gereksiz ret (8 chunk'la q25, q32, q39, q45). Ret için prompt değişikliği denendi (D53).
+- **Prompt v2 denendi (D53):** Hesap/birleştirmeye izin veren, reti daraltan prompt: 29 → 29/41, doğru ret 8/8 korundu, 1 uydurma etiket. Hedeflenen retler (q25, q45) sürüyor; aynı prompt'la 14B bunları cevaplıyor, yani sınır 4B'nin kapasitesi. Varsayılan v1; `PROMPT_VERSION` ayarı eklendi.
+  - Kalan hatalar: arama (q08, q09, q11, q13) ve 4B'nin ifade eşleştirme sınırı (inference soruları).
+- **RRF'de BM25 ağırlığı denendi (D54):** 1 → 1,5 / 2 / 3: evidence recall@5 0,593 → 0,520 / 0,520 / 0,480. Yalnızca BM25'in bulduğu kanıt, üç kolun ortak adayını yenemiyor. `BM25_WEIGHT` ayarı eklendi, varsayılan 1.
+- **G1 ön ölçümü (D55):** Oracle router ile bile makale başına arama karşılaştırmada kötüleştiriyor (evidence recall@5 0,417 → süzme 0,375, alt sorgu 0,292). `route` + makale başına arama yapılmıyor. **Sıradaki: G1'in yeni tasarımı, onay bekliyor** (ret gelince ek bağlam döngüsü).
 - **Disk:** Boş alan 8,5 GB'a düştü (11-28'de ~23 GB). Kaynağı araştırılmadı; yeni model indirmeden önce bakılmalı.
 
 ## Önceki oturum (2026-11-28)

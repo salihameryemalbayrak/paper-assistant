@@ -1149,3 +1149,71 @@ Her karar için:
 - **Karar:** `CONTEXT_K` 5'te kalıyor. 8, ölçülebilir bir kazanç göstermedi.
 - **Sonraki adım:** Darboğaz artık açıkça modelin gereksiz reddi. Bağlamı büyütmek veya yeniden sıralamak, bu düzelmeden kazanç getirmiyor. Önce ret davranışı için ölçülen bir prompt değişikliği; sonra (gerekirse) RRF'de BM25'in ağırlığı (q13, q11) ve tablo chunk yapısı (q08, q09).
 - **Sınırlar:** Tek koşu, tek hakem; 8 dışında bir değer (6, 7) denenmedi.
+
+### D53. Gereksiz ret için prompt v2: kazanç yok, v1 kalıyor
+- **Bağlam:** D51 ve D52'ye göre kalan model hatalarının çoğu gereksiz ret: kanıt bağlamdayken 4B "Dokümanda bulamadım." diyor. Hipotez: prompt'taki "yalnızca bağlamda **yazan** bilgiler" (kural 1) ve "bağlam cevabı içermiyorsa reddet" (kural 3) birlikte, "cevap hazır yazmıyorsa reddet" diye okunuyor. Reddedilen soruların çoğu cevabı türetmeyi gerektiriyordu: fark (q25, q45), oran (q32), iki parçayı birleştirme (q15, q39).
+- **Değişiklik (v2, `app/ask.py` `SYSTEM_PROMPT_V2`):**
+  - Parçaları birleştirmeye ve bağlamdaki sayılarla basit hesap (fark, oran) yapmaya açık izin; kullanılan sayılar gösterilir.
+  - Markdown tablolarda değer satır ve sütun başlığına göre okunur.
+  - Ret yalnızca "cevap için gereken bilgiler" bağlamda yoksa; türetilebilen bilgi bağlamda sayılır.
+  - Kısmi cevap kuralı bilerek eklenmedi: iki değişiklik aynı anda ölçülürse hangisinin etkilediği ayrılamaz.
+  - `PROMPT_VERSION` ayarı (`v1` | `v2`, varsayılan `v1`); sonuç dosyası adına `_promptv2` eklenir.
+- **Ölçüm** (qwen3:4b-instruct, hybrid_en, 5 chunk; hakem gemma3:12b, answer accuracy ≥ 0,5; M4 MacBook Air, Ollama):
+
+| | v1 | v2 |
+|---|---|---|
+| Doğru | 29/41 | 29/41 |
+| Ortalama answer accuracy | 0,470 | 0,494 |
+| Tablo / şekil / karşılaştırma / tek sayfa | 3/10 · 4/8 · 7/8 · 15/15 | 4/10 · 4/8 · 6/8 · 15/15 |
+| Doğru ret ("dokümanda yok") | 8/8 | 8/8 |
+| Cevaplanabilir sorularda ret | 11 | 10 (+2 kısmi) |
+| Uydurma kaynak etiketi | 0 | 1 (q33) |
+| Gecikme ortanca | 9,9 sn | 9,8 sn |
+
+  - Yer değiştiren: q32 düzeldi (0 → 0,75), q39 bozuldu (0,5 → 0, artık ret).
+  - q32'nin "düzelmesi" zayıf: cevap önce yanlış bir hesapla ("0,61 kat") başlıyor, sonra doğru sonuca (1,83 kat) dönüyor. Hakem son cevabı ödüllendirdi; kullanıcı ilk satırı okursa yanlış sayıyı alır.
+  - **Hedeflenen q25 ve q45 hâlâ ret.** q45'te kanıt tablosu bağlamın ilk parçası ve temiz, yine ret.
+- **Teşhis (asıl bulgu):**
+  - Retler **ifade biçimine** bağlı. 11 `inference` sorusunun 5'i (q15, q25, q32, q39, q45) reddediliyor. Bu sorular tablodaki adları kullanmıyor: "en küçük model" = `mE5small`, "kelime eşleşmesine dayalı klasik yöntem" = `BM25`. Model sorunun ifadesini bağlamdaki ada bağlayamıyor.
+  - **Aynı v1 prompt'uyla 14B (qwen2.5:14b, D48) bu beşinin hepsini cevaplıyor** (hakem 0,5–0,75; ör. q45: "mE5small ... BM25'i 21.5 nDCG@10 puanla geride bırakıyor"). Yani sorun prompt'un yazılışı değil, 4B'nin kapasitesi.
+- **Karar:** Varsayılan v1 kalıyor. v2 ölçülebilir kazanç göstermedi (29 = 29, ±1 gürültü), bir uydurma etiket ve çelişkili bir cevap getirdi. v2 kodda karşılaştırma için duruyor.
+- **Sonuç ve seçenekler:** 4B ile kalan hatalar artık iki gruba ayrılıyor: arama (q08, q09, q13, q11: kanıt bağlama girmiyor) ve küçük modelin ifade eşleştirme sınırı (inference soruları). İkincisi prompt'la değil, model seçimiyle (14B: daha doğru, daha yavaş, D48) veya eğitimle (LoRA, genişletilmiş kapsam) çözülür.
+- **Sınırlar:** Tek koşu, tek hakem; tek bir prompt varyantı denendi. Sayılar için hakem cömert olabilir (q32).
+
+### D54. RRF'de BM25 ağırlığı: artırmak kötüleştiriyor, 1 kalıyor
+- **Bağlam:** D52 teşhisi: q13 ve q11'in kanıtı BM25'te 1. sırada, ama `hybrid_en`'de dense'in 3 oydan 2'si olduğu için birleşik listede 14. ve 28.'ye düşüyor. Hipotez: BM25 koluna daha fazla ağırlık vermek bu kanıtları ilk 5'e taşır.
+- **Değişiklik:** `BM25_WEIGHT` ayarı (varsayılan 1); dense kollar 1, BM25 kolu `bm25_weight` ağırlık alır. RRF puanı: `Σ ağırlık / (60 + sıra)`. `EnsembleRetriever` ağırlıkları normalize etmeden bu formülle kullanıyor (langchain-classic kaynak kodundan doğrulandı). Hızlı eval: `--bm25-weight`; sonuç dosyası adına `_bm25w2` gibi eklenir.
+  - Eski eşit ağırlıklar (1/3) ile yeni 1'ler aynı sıralamayı verir (yalnızca oran önemli). Doğrulandı: w=1 koşusu 12-02 baseline'ıyla aynı sayıları verdi.
+- **Ölçüm** (hızlı eval, 41 soru, kayıtlı çeviriler, depth 20, multilingual-e5-small; M4 MacBook Air):
+
+| BM25 ağırlığı | ev_recall@1 | ev_recall@3 | ev_recall@5 | ev_recall@10 | Sayfa R@5 | MRR |
+|---|---|---|---|---|---|---|
+| **1 (şu an)** | 0,159 | 0,337 | **0,593** | 0,715 | 0,780 | 0,539 |
+| 1,5 | 0,159 | 0,329 | 0,520 | 0,724 | 0,768 | 0,534 |
+| 2 | 0,175 | 0,329 | 0,520 | 0,699 | 0,793 | 0,547 |
+| 3 | 0,199 | 0,289 | 0,480 | 0,646 | 0,793 | 0,575 |
+
+  - w=2'de kazanılan: q11. Kaybedilen: q05, q26, q37, q44. w=3'te ek olarak q03 ve q28 kayboluyor.
+  - Sayfa düzeyi R@5 ve MRR hafifçe artıyor, ama modele ulaşan şey chunk; chunk düzeyindeki evidence recall@5 düşüyor.
+- **Neden q13 w=3'te bile gelmiyor:** Ağırlık yalnızca kanıtı değil, BM25 listesindeki her chunk'ı yükseltiyor. w=3'te 1. sıraya `qlora-0034` çıkıyor: BM25'te 2. ve iki dense listede de var (3/62 + dense puanları > 3/61). RRF birden fazla kolun bulduğu chunk'ı ödüllendirir; ağırlık ne olursa olsun, yalnızca BM25'in bulduğu bir chunk üç kolun ortak adayını genellikle yenemez. q13'ün gerçek sorunu: dense iki dilde de şekil chunk'ını (`qlora-0010`) bulmuyor.
+- **Karar:** `BM25_WEIGHT` 1'de kalıyor. Cevap eval'i çalıştırılmadı: retrieval kötüleştiği için gerek yok.
+- **Ders:** Tek tek sorulara bakarak kurulan hipotez (q13, q11) toplamda tersine çalıştı. Dense'in 2 oyu, BM25'in kaçırdığı eş anlamlı ifadeleri (paraphrase) kurtarıyor; o soruları kaybettik.
+- **Sınırlar:** Yalnızca 1–3 arası 4 değer; 1'den küçük değer denenmedi (dense'in ağırlığı artar: `dense_tr_en` zaten ölçülmüş, D46).
+
+### D55. G1 ön ölçümü: makale başına arama karşılaştırma sorularını iyileştirmiyor
+- **Bağlam:** Sade plandaki G1 grafı, karşılaştırma sorularını bir LLM router ile makalelere ayırıp her makalede ayrı arama yapacaktı. Gerekçe: karşılaştırma en zayıf tür (evidence recall@5 0,417, 8 soru) ve bazı sorularda ilk 5 tek makaleyle doluyor (q28: 5/5 ares, q29: 5/5 self_consistency, q46: 5/5 reflexion). Grafı kurmadan önce **üst sınır** ölçüldü: router yerine eval setindeki doğru makaleler verildi (oracle router). Router mükemmel olsa bile kazanç yoksa graf gereksiz.
+- **Ölçüm** (8 karşılaştırma sorusu, kayıtlı çeviriler, hybrid_en; tek seferlik betik, LLM: qwen3:4b-instruct, M4 MacBook Air):
+
+| Yöntem | evidence recall@5 |
+|---|---|
+| Baseline (hybrid_en, ilk 5) | **0,417** |
+| Makale başına süzme: birleşik sıralamadan her makalenin chunk'ları, sırayla (A1, B1, A2, …) | 0,375 |
+| Alt sorgu: LLM her makale için ayrı İngilizce sorgu yazar, her makalede ayrı arama | 0,292 |
+
+- **Neden işe yaramıyor:**
+  - Kanıt kendi makalesinin içinde bile üst sıralarda değil: q14 `e5` 18., q15 `ragas` 14., q39 `contriever` 33., q47 `vllm` 37. sırada. Makale filtresi doğru makaleyi seçiyor, ama o makalenin içinde yanlış sorguyla arıyor.
+  - Bütün soru tek sorgu olarak her iki tarafın terimlerini birlikte taşıyor; kanıt cümleleri ise başka kelimelerle yazılmış (Contriever: "samples independently two spans from a document").
+  - 4B'nin alt sorguları genel kalıyor ve sık sık makale başlığını sorguya kopyalıyor (q16, q46, q47); başlık kelimeleri her chunk'la eşleşip sıralamayı bozuyor.
+- **Karar:** G1'deki `route` + makale başına arama yapılmıyor. Router'ın kendisi ölçülmeden, üst sınırı baseline'ın altında kaldığı için elendi.
+- **Ders:** Pahalı bir bileşen (LLM router, graf) kurmadan önce onun mükemmel çalıştığı durumu (oracle) ölçmek, kazanç olup olmadığını ucuza gösteriyor. D51'deki oracle bağlam deneyiyle aynı yöntem.
+- **Sınırlar:** 8 soru, tek koşu, tek bir alt sorgu prompt'u. Daha güçlü bir modelin yazacağı alt sorgular denenmedi.
