@@ -24,6 +24,8 @@ Takvim yok; her aşama, "bitti" kriteri sağlanınca tamamlanmış sayılır.
 - **İlk 20 soruya kanıt eklendi (D51):** Evidence recall artık 41 soru üzerinden. Varsayılan retriever 0,707 (25 soru) → 0,593 (41 soru). CI kapısı `--min-evidence5` 0,57.
 - **Oracle deneyi (D51):** Kanıt kesin olarak bağlamdayken 4B 29 → 35/41 (tablo 3 → 7/10, şekil 4 → 7/8). 12 yanlışın 7'si arama, 3'ü model, 2'si ikisi. Kalan model hatalarının 4/6'sı gereksiz ret.
   - Sonraki adaylar: (a) tablo/şekil aramasını iyileştirmek, (b) gereksiz reddi azaltan, ölçülen bir prompt değişikliği. G1 bu bulguya göre yeniden değerlendirilecek.
+- **Arama tarafı denendi (D52):** Reranker 41 soruyla yeniden ölçüldü, evidence recall@5 değişmedi (kapalı kalıyor). Bağlam 5 → 8: 29 → 30/41, gürültü payında; 2 uydurma etiket, +%15 gecikme. `CONTEXT_K` artık ayar, varsayılan 5.
+  - Darboğaz: kanıt bağlamdayken gereksiz ret (8 chunk'la q25, q32, q39, q45). **Sıradaki: ret davranışı için ölçülen prompt değişikliği.**
 - **Disk:** Boş alan 8,5 GB'a düştü (11-28'de ~23 GB). Kaynağı araştırılmadı; yeni model indirmeden önce bakılmalı.
 
 ## Önceki oturum (2026-11-28)

@@ -1116,3 +1116,36 @@ Her karar için:
   2. Model tarafında ölçülebilir küçük bir adım: gereksiz retleri azaltacak bir prompt değişikliği. Doğru ret oranı (8/8) bozulmamalı.
   3. G1 (LangGraph) bu bulguya göre şekillenir: ret gelince yeniden arama döngüsü, kanıt bağlamdayken gereksiz reddi düzeltemez (sorgu değil, model sorunu). Makale başına arama ise karşılaştırma sorularında (7/8 → 7/8, değişmedi) kazanç vaat etmiyor; q15'in sorunu iki tarafta da.
 - **Sınırlar:** Tek koşu, tek hakem (gemma3:12b, sayılarda cömert olabilir). Oracle, kanıtı bağlamın başına koyuyor; "doğru chunk birinci sırada" da olası bir yardım (sıra etkisi ayrıca ölçülmedi). Kanıt alıntılarını ilk 20 soru için Claude seçti; elle doğrulanmış cevaplarla tutarlı ve betikle sayfada bulunduğu kontrol edildi.
+
+### D52. Arama tarafı: reranker yeniden ölçüldü, bağlam 5 → 8 denendi; varsayılanlar değişmedi
+- **Bağlam:** D51'e göre 12 yanlışın 7'si arama kaynaklı. Önce teşhis, sonra en ucuz kaldıraçlar.
+- **Teşhis** (kaçırılan kanıt chunk'ının sırası; birleşik liste ve her kol ayrı, kayıtlı çevirilerle):
+  - q36, q25, q31, q12: birleşik listede **6.–10.** sırada. Bağlam 5'te kesildiği için modele ulaşmıyor.
+  - q13 ve q11: **BM25'te 1.** sırada, ama iki dense kol bulamadığı için RRF'de 14. ve 28.'ye düşüyor. `hybrid_en`'de dense'in 3 oydan 2'si var (D32). q11'de ayrıca çeviri hatası ("deneme" → "trial").
+  - q09: Tablo 13'ün (Recall@20) parçaları, aranan Tablo 2'nin (Recall@100) önüne geçiyor. q08: Self-RAG Tablo 2'nin neredeyse aynı parçaları (D36). q15: Ragas'ın faithfulness tanımı hiçbir kolda üst sıralarda değil (49.).
+- **1. Reranker, 41 soruyla yeniden (hızlı eval, D33):**
+
+| hybrid_en | ev_recall@1 | ev_recall@3 | ev_recall@5 | ev_recall@10 | Gecikme (ortanca) |
+|---|---|---|---|---|---|
+| Reranker yok | 0,159 | 0,337 | **0,593** | 0,715 | 48 ms |
+| + ms-marco-MiniLM (EN) | 0,191 | 0,451 | 0,589 | 0,760 | 150 ms |
+| + bge-reranker-v2-m3 | 0,297 | 0,541 | 0,598 | 0,756 | 2,7 sn |
+
+  - Reranker kanıtı ilk 5'in **içinde** yukarı taşıyor (@1, @3), ama ilk 5'e yeni kanıt sokmuyor (@5 aynı). Karar değişmedi: varsayılan kapalı.
+- **2. Bağlam 5 → 8 (`CONTEXT_K`, artık ayar):** Evidence recall @5'te 0,593, @10'da 0,715; kanıtların bir kısmı 6–10. sırada bekliyor. Cevap eval'i ve hakem (gemma3:12b, answer accuracy):
+
+| qwen3:4b-instruct, hybrid_en | 5 chunk | 8 chunk |
+|---|---|---|
+| Doğru (≥ 0,5) | 29/41 | 30/41 |
+| Ortalama answer accuracy | 0,470 | 0,506 |
+| Tablo / şekil / karşılaştırma / tek sayfa | 3/10 · 4/8 · 7/8 · 15/15 | 4/10 · 6/8 · 6/8 · 14/15 |
+| Doğru ret | 8/8 | 8/8 |
+| Uydurma kaynak etiketi | 0 | 2 (q28, q42) |
+| Gecikme ortanca | 9,9 sn | 11,4 sn |
+
+  - Kazanılan: q12, q31, q36 (kanıt artık bağlamda). Kaybedilen: q39 (daha uzun bağlamda reddetti), q23 (hakem sınır gürültüsü, D51'de de aynı soru oynamıştı).
+  - **Net +1, tek koşunun gürültü payı (±1) içinde.** Bedeli: ~%15 gecikme, 2 bozuk kaynak etiketi (q28 `[ares, s.1]` bölümsüz; daha çok etiket, daha çok karışıklık).
+  - **Asıl bulgu:** 8 chunk'la kanıtı tamamen bağlamda olduğu halde reddedilen sorular arttı: q25 (2/2), q45 (2/2), q32 (1/1), q39 (2/3). Arama kanıtı getirse bile 4B'nin gereksiz reddi (D51) kazancı yiyor.
+- **Karar:** `CONTEXT_K` 5'te kalıyor. 8, ölçülebilir bir kazanç göstermedi.
+- **Sonraki adım:** Darboğaz artık açıkça modelin gereksiz reddi. Bağlamı büyütmek veya yeniden sıralamak, bu düzelmeden kazanç getirmiyor. Önce ret davranışı için ölçülen bir prompt değişikliği; sonra (gerekirse) RRF'de BM25'in ağırlığı (q13, q11) ve tablo chunk yapısı (q08, q09).
+- **Sınırlar:** Tek koşu, tek hakem; 8 dışında bir değer (6, 7) denenmedi.

@@ -6,7 +6,7 @@ every component reads its settings from here.
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     rerank_candidates: int = 20
     # Results per branch before fusion (app/retrieval.py); the fused list is cut to k.
     retrieval_depth: int = 20
+    # Chunks given to the answering LLM (the k above). More chunks: more evidence reaches
+    # the model, but a longer, noisier prompt (D52).
+    context_k: int = Field(5, ge=1, le=20)
 
     # Judge LLM for the full eval (eval/full.py, RAGAS). Any OpenAI-compatible server;
     # kept fixed across runs and written into every result (CLAUDE.md). Empty base URL:

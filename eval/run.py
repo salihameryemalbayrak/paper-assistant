@@ -29,7 +29,7 @@ from statistics import median
 from langchain_core.documents import Document
 from langchain_core.runnables import RunnableLambda
 
-from app.ask import CONTEXT_K, answer_kind, build_chain, check_citations, extract_citations
+from app.ask import answer_kind, build_chain, check_citations, extract_citations
 from app.config import get_settings
 from app.llm import get_chat_model
 from app.rerank import RERANKERS
@@ -283,7 +283,8 @@ def run_answers(model: str, stored_translations: bool = False, oracle: bool = Fa
     llm = get_chat_model(settings)
     reranker, candidates = settings.reranker, settings.rerank_candidates
     depth = settings.retrieval_depth
-    retriever = build_retriever(settings.retriever, CONTEXT_K, model, reranker, candidates, depth)
+    context_k = settings.context_k
+    retriever = build_retriever(settings.retriever, context_k, model, reranker, candidates, depth)
     multi = len(BRANCHES[settings.retriever]) > 1
     # Live translation here: the answer eval measures the whole system, translation included.
     translator = None
@@ -305,7 +306,7 @@ def run_answers(model: str, stored_translations: bool = False, oracle: bool = Fa
             for item in items
             if item.evidence
         }
-        retriever = with_oracle(retriever, oracle_chunks, CONTEXT_K)
+        retriever = with_oracle(retriever, oracle_chunks, context_k)
     chain = build_chain(retriever, llm, translator, vocab)
     chain.invoke("warm-up")  # loads the embedding model and the LLM (not traced)
 
@@ -336,7 +337,7 @@ def run_answers(model: str, stored_translations: bool = False, oracle: bool = Fa
                 "context_has_source": answerable and reciprocal_rank(hits, item.sources) > 0,
                 # chunk level: did the quotes the answer needs reach the LLM? (D36)
                 "evidence_in_context": _found(
-                    item, [d.metadata["text"] for d in out["docs"]], CONTEXT_K
+                    item, [d.metadata["text"] for d in out["docs"]], context_k
                 ),
                 "citations": extract_citations(answer),
                 "invented_citations": check_citations(answer, out["docs"]),
@@ -368,7 +369,8 @@ def run_answers(model: str, stored_translations: bool = False, oracle: bool = Fa
         "retrieval_depth": depth if multi else None,
         "retrieval": f"{settings.retriever}, "
         f"{describe_query(settings.retriever, 'live, same LLM', reranker)}"
-        f"{describe_reranker(reranker, candidates)}, context_k={CONTEXT_K}",
+        f"{describe_reranker(reranker, candidates)}, context_k={context_k}",
+        "context_k": context_k,
         "oracle": (
             "evidence chunks first, then the retrieved ones up to context_k "
             f"({sum(map(len, oracle_chunks.values()))} oracle chunks, "
@@ -474,9 +476,12 @@ def main() -> None:
         rerank = f"_rerank_{get_settings().reranker}" if get_settings().reranker else ""
         depth = f"_depth{result['retrieval_depth']}" if result["retrieval_depth"] else ""
         docs = f"{result['corpus']['docs']}docs"
-        oracle = "_oracle" if result["oracle"] else ""
+        # options that change the result; the defaults (5 chunks, no oracle) add nothing,
+        # so older file names stay comparable
+        extra = f"_ctx{result['context_k']}" if result["context_k"] != 5 else ""
+        extra += "_oracle" if result["oracle"] else ""
         name = (
-            f"{result['date'][:10]}_{docs}_{result['retriever']}{depth}{rerank}{oracle}_{slug}.json"
+            f"{result['date'][:10]}_{docs}_{result['retriever']}{depth}{rerank}{extra}_{slug}.json"
         )
         out = unique_path(ANSWERS_DIR / name)
         out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

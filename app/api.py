@@ -23,7 +23,6 @@ from langchain_core.runnables import Runnable
 from pydantic import BaseModel, Field, field_validator
 
 from app.ask import (
-    CONTEXT_K,
     answer_kind,
     build_chain,
     build_components,
@@ -100,7 +99,7 @@ def build_engine() -> Engine:
 
     s = get_settings()
     llm = get_chat_model(s)
-    retriever, translator = build_components(s, CONTEXT_K)
+    retriever, translator = build_components(s)
 
     def health() -> dict[str, Any]:
         store = get_vectorstore()

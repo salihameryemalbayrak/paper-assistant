@@ -31,7 +31,6 @@ from langchain_core.runnables import Runnable, RunnableLambda, RunnableParallel,
 from app.truecase import truecase
 
 NOT_FOUND = "Dokümanda bulamadım."
-CONTEXT_K = 5  # chunks given to the LLM
 
 # English instructions: small models follow them more reliably; the answer is in Turkish.
 SYSTEM_PROMPT = """You answer questions about research papers using ONLY the context below.
@@ -147,8 +146,10 @@ def build_chain(
     return build_search_chain(retriever, translator, vocab).assign(answer=answer)
 
 
-def build_components(settings: Any, k: int = CONTEXT_K) -> tuple[Runnable, Runnable | None]:
+def build_components(settings: Any, k: int | None = None) -> tuple[Runnable, Runnable | None]:
     """(retriever, translator) as configured in app.config; translator None if unused.
+
+    k: chunks the retriever returns; default CONTEXT_K from the settings (app.config).
 
     One place for the CLI, the API (app.api) and the MCP server (app.mcp_server).
     """
@@ -158,7 +159,7 @@ def build_components(settings: Any, k: int = CONTEXT_K) -> tuple[Runnable, Runna
 
     s = settings
     retriever = build_retriever(
-        s.retriever, k, reranker=s.reranker, candidates=s.rerank_candidates,
+        s.retriever, k or s.context_k, reranker=s.reranker, candidates=s.rerank_candidates,
         depth=s.retrieval_depth,
     )  # fmt: skip
     translator = (

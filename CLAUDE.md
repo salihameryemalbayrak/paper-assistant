@@ -166,7 +166,7 @@ Repo iskeleti oluştukça doldurulacak:
 | Soru sorma (CLI) | `uv run python -m app.ask "soru"` |
 | Hızlı eval (retrieval) | `uv run python -m eval.run --fast` (`--retriever hybrid_en`, `--reranker minilm_en`, `--depth 20`, `--model ...`; varyantlar `app/retrieval.py`, reranker'lar `app/rerank.py`) |
 | Eval sorularının kanıt kontrolü | `uv run python -m eval.check_evidence` (ifade biçimi: `uv run python -m eval.check_phrasing`) |
-| Cevap eval (LLM) | `uv run python -m eval.run --answers` (retriever `.env`'deki `RETRIEVER`; tek seferlik: `RETRIEVER=dense uv run ...`) |
+| Cevap eval (LLM) | `uv run python -m eval.run --answers` (retriever `.env`'deki `RETRIEVER`; tek seferlik: `RETRIEVER=dense uv run ...`; bağlam boyutu `CONTEXT_K=8`; kanıt bağlamda garantili: `--oracle`, D51) |
 | Dayanıklılık testi (küçük harfli sorular, LLM) | `uv run python -m eval.robustness` → `docs/benchmarks/robustness/` |
 | Model karşılaştırması (cevap) | `LLM_MODEL=<model> uv run python -m eval.run --answers --stored-translations` (kayıtlı çeviriler: bellekte tek model; D48) |
 | LLM hız ölçümü | `uv run python -m eval.llm_speed build docs/benchmarks/answers/<dosya>.json` → `uv run python -m eval.llm_speed run` (Docker kapalıyken; takas sonuçla birlikte yazılır) |

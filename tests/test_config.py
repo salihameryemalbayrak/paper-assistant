@@ -53,3 +53,12 @@ def test_translate_model_defaults_to_the_answer_model():
     s = Settings(_env_file=None, llm_base_url="http://x/v1", llm_model="big")
     assert get_chat_model(s).model_name == "big"
     assert get_chat_model(s, "small").model_name == "small"
+
+
+def test_context_k_default_override_and_bounds(monkeypatch):
+    assert Settings(_env_file=None, llm_base_url="x", llm_model="y").context_k == 5
+    monkeypatch.setenv("CONTEXT_K", "8")
+    assert Settings(_env_file=None, llm_base_url="x", llm_model="y").context_k == 8
+    monkeypatch.setenv("CONTEXT_K", "0")  # no context at all would make every answer a refusal
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, llm_base_url="x", llm_model="y")
