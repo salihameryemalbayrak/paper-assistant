@@ -406,4 +406,5 @@ tests/      # pytest suite (runs in CI with fakes: no LLM, no Qdrant)
 
 ## Data and licensing
 
-Only papers under CC BY 4.0 are used; authors, links and the modifications made are listed in [`data/SOURCES.md`](data/SOURCES.md). Raw PDFs and indexes are not stored in this repository; scripts to download and process them are. CI gets the chunk file from a GitHub Release asset ([D42](docs/DECISIONS.md)).
+The code is under the [MIT License](LICENSE). The papers are not: they keep their own
+license, CC BY 4.0. Only papers under CC BY 4.0 are used; authors, links and the modifications made are listed in [`data/SOURCES.md`](data/SOURCES.md). Raw PDFs and indexes are not stored in this repository; scripts to download and process them are. CI gets the chunk file from a GitHub Release asset ([D42](docs/DECISIONS.md)).

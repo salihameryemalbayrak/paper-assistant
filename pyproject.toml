@@ -1,8 +1,9 @@
 [project]
 name = "paper-assistant"
 version = "0.1.0"
-description = "Turkish question answering over open-access AI papers with cited sources (hybrid search, reranking, eval)."
+description = "Turkish question answering over open-access AI papers with cited sources (hybrid search, LangGraph answer flow, eval)."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.11"
 # Versions are intentionally unpinned here; exact versions are locked in uv.lock.
 dependencies = [

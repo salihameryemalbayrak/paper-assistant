@@ -421,7 +421,8 @@ tests/      # pytest suite (runs in CI with fakes: no LLM, no Qdrant)
 
 ## Veri ve lisans
 
-Yalnızca CC BY 4.0 lisanslı makaleler kullanılıyor. Yazarlar, bağlantılar ve yapılan
+Kod [MIT Lisansı](LICENSE) ile paylaşılıyor. Makaleler bu lisansa dahil değil; kendi
+lisansları olan CC BY 4.0 geçerli. Yalnızca CC BY 4.0 lisanslı makaleler kullanılıyor. Yazarlar, bağlantılar ve yapılan
 değişiklikler [`data/SOURCES.md`](data/SOURCES.md) dosyasında listeleniyor. Ham PDF'ler ve
 indeksler bu repoda saklanmıyor; onları indirip işleyen betikler paylaşılıyor. CI, chunk
 dosyasını bir GitHub Release dosyasından alıyor ([D42](docs/DECISIONS.md)).
